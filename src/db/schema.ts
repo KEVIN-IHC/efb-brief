@@ -3,9 +3,10 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { ManualItem, ManualMeta, ManualPage } from '../features/manual/types';
 import type { OfpRecord, OfpWaypoint } from '../features/ofp/types';
+import type { WtbRecord } from '../features/wtb/types';
 
 export const DB_NAME = 'efb';
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 
 export interface FlightRecord {
   flightId: string;
@@ -81,6 +82,8 @@ export interface EfbDB extends DBSchema {
   /** v4 (D-076): 매뉴얼 쪽 사진 — 사진(원본 PDF 쪽 번호) / 매뉴얼별 쪽 → PDF 쪽 연결 */
   manualImages: { key: [string, number]; value: { docId: string; pdf: number; blob: Blob; w: number; h: number } };
   manualImgIndex: { key: string; value: ManualImgIndex };
+  /** v5 (D-113): WTB(로드시트) 판마다 값·사진. 추가만, 기기 안에만 */
+  wtb: { key: string; value: WtbRecord; indexes: { byFlight: string } };
 }
 
 export interface ManualImgIndex {
@@ -146,7 +149,10 @@ export function getDB(): Promise<EfbDatabase> {
           db.createObjectStore('manualImages', { keyPath: ['docId', 'pdf'] });
           db.createObjectStore('manualImgIndex', { keyPath: 'docId' });
         }
-        // 이후 버전: if (oldVersion < 5) { ... }
+        if (oldVersion < 5) {
+          db.createObjectStore('wtb', { keyPath: 'id' }).createIndex('byFlight', 'flightId');
+        }
+        // 이후 버전: if (oldVersion < 6) { ... }
       },
       blocked() {
         console.warn('[db] 다른 탭이 이전 버전 DB를 열고 있음');

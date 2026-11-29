@@ -871,3 +871,15 @@
   3. 창을 열어 둔 채 NOTAM 본문(`data-abbr`) 낱말을 누르면 바로 찾음 (키보드 안 띄움). "RWY06L/24R" → RWY처럼 낱말 고름
   4. 찾기 순서: 약어 같음 → 약어 앞부분 → 뜻(낱말 첫머리부터). Jeppesen 이어진 글은 "뜻의 첫 글자" 규칙으로 나눔 — 일부 어긋날 수 있어 📖 원문 링크로 확인
 - **영향** `notam/abbrDict.ts`(새), `notam/AbbrDock.tsx`(새), `notam/abbr.ts`(ABBR_BUILTIN 내보냄), `notam/NotamPage.tsx`, `brief/BriefPage.tsx`, `app/App.tsx`, `app/styles.css`, `notam/notam.test.ts`
+
+### D-113 WTB(로드시트) 사진 → WEIGHTS 카드 (기록 + 검산)
+- **날짜** 2026-11-29 (사용자: "기록용 + 데이터 검산용", "마지막 REV이 최종", "FMS 자동 입력 안 됨", 시안 v4 확인 후 진행, "아이패드 가로세로 비율 맞추고")
+- **결정**
+  1. WEIGHTS 카드 [📷 WTB]·[📋] → 확인 창(사진 ↔ 값 ↔ OFP, 검산 7개) → 확인해야 저장. 값 칸(칵핏·캐빈·POB·CGO·PAX·ZFW/ZFWCG·TOW/TOCG), 표에 REV 열, NOTICE는 카드 아래. MARGIN은 WTB 값 기준(못 읽은 칸은 계획으로 대신하지 않음)
+  2. 사진 읽기 = 기기 안 tesseract.js(글꼴 자료 포함 약 7MB를 서비스 워커가 미리 저장 → 오프라인). 그림자 보정 후 읽음. 사진·글자는 밖으로 보내지 않음, 동기화 없음
+  3. 가장 높은 REV = 최종. 같은 REV은 나중에 저장한 것. 고치거나 지우지 않고 추가만, 취소도 기록 추가(`voidOf`)
+  4. 주황 칸 = 못 읽음·정확도 낮음·안 맞는 검산에만 들어 있는 칸. 정확도 기준(60, 검산 없는 칸 85)은 **임시값**. 빠진 글자·소수점은 추측하지 않음
+  5. 편명·날짜·기번·단위가 OFP와 다르면 창에 표시하고 저장 전에 물음
+  6. 확인자 이름(INFO CHKD BY)은 값으로 읽지 않음 (사진 안에는 남음)
+- **보류** 비행 결과자료 PDF(사용자 요청)
+- **영향** `features/wtb/*`(새), `ofp/doc/OfpDocument.tsx`, `db/schema.ts`(v5 `wtb`), `vite.config.ts`(ocr/ 파일), `app/styles.css`, `package.json`(tesseract.js·core·eng)

@@ -1,4 +1,5 @@
 /// <reference types="vitest" />
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -61,6 +62,27 @@ function wxProxyPlugin(): Plugin {
   };
 }
 
+/** OCR 파일(WTB 사진 읽기, D-113): node_modules → 앱 파일 ocr/. 서비스 워커가 미리 저장해 오프라인에서도 동작 */
+const OCR_FILES: Record<string, string> = {
+  'worker.min.js': 'node_modules/tesseract.js/dist/worker.min.js',
+  'tesseract-core-simd-lstm.wasm.js': 'node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js',
+  'eng.traineddata.gz': 'node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz',
+};
+const ocrFilesPlugin = (): Plugin => ({
+  name: 'efb-ocr-files',
+  configureServer: (s) =>
+    void s.middlewares.use((req, res, next) => {
+      const m = /^\/ocr\/([^/?]+)/.exec(req.url ?? '');
+      const src = m && Object.hasOwn(OCR_FILES, m[1]) ? OCR_FILES[m[1]] : null;
+      if (!src) return next();
+      res.setHeader('Content-Type', src.endsWith('.js') ? 'text/javascript' : 'application/octet-stream');
+      res.end(readFileSync(src));
+    }),
+  generateBundle() {
+    for (const [name, src] of Object.entries(OCR_FILES)) this.emitFile({ type: 'asset', fileName: `ocr/${name}`, source: readFileSync(src) });
+  },
+});
+
 // 빌드 시각: 화면 표시(__BUILD_TIME__) + index.html <meta name="efb-build"> — 설정의 "새 버전 확인"이 서버 버전과 비교 (D-111)
 const BUILD_TIME = new Date().toISOString().slice(0, 16) + 'Z';
 const buildMetaPlugin = (): Plugin => ({ name: 'efb-build-meta', transformIndexHtml: (html) => html.replace('</head>', `<meta name="efb-build" content="${BUILD_TIME}"></head>`) });
@@ -77,6 +99,7 @@ export default defineConfig({
   plugins: [
     react(),
     buildMetaPlugin(),
+    ocrFilesPlugin(),
     blockPrivatePlugin(),
     mockGasPlugin(),
     wxProxyPlugin(),
@@ -103,7 +126,7 @@ export default defineConfig({
       },
       workbox: {
         // 앱 셸만 precache. 기상 등 API 응답은 SW 캐시가 아니라 IndexedDB에 직접 저장 (SPEC §7.1)
-        globPatterns: ['**/*.{js,mjs,css,html,svg,png,webmanifest,json}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,webmanifest,json}', 'ocr/*.gz'],
         // pdf.js worker(약 1.4MB)도 오프라인용으로 미리 저장
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: 'index.html',

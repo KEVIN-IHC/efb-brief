@@ -74,7 +74,7 @@ IPBS/
 | `Disclaimer.tsx`, `InstallBanner.tsx` | 첫 실행 고지, iOS 홈 화면 안내 |
 
 ### 3.2 데이터 `src/db/`
-- `schema.ts` — DB `efb` **v3**. 스토어: `flights`(flightId) · `ofp`(flightId, `OfpRecord`) · `route`(flightId) · `logs`(logId, idx `byFlight`) · `outbox`(opId, idx `byStatus`) · `settings`(key) · `wxSnapshots` · `wxFrames` · `mapTiles` · (v2, D-044) `manualDocs`(docId) · `manualPages`([docId, seq]) · `manualItems`([docId, itemNo], idx `byItem`) · (v3, D-046) `alerts`([flightId, id], idx `byFlight`). v1의 `manualIndex`·`melItems`는 v2에서 삭제. **스토어 추가 = DB_VERSION 올리고 `upgrade`에 `if (oldVersion < 2)` 추가**
+- `schema.ts` — DB `efb` **v5**. (v4 `manualImages`·`manualImgIndex`, v5 D-113 `wtb`(id, idx `byFlight`)) 스토어: `flights`(flightId) · `ofp`(flightId, `OfpRecord`) · `route`(flightId) · `logs`(logId, idx `byFlight`) · `outbox`(opId, idx `byStatus`) · `settings`(key) · `wxSnapshots` · `wxFrames` · `mapTiles` · (v2, D-044) `manualDocs`(docId) · `manualPages`([docId, seq]) · `manualItems`([docId, itemNo], idx `byItem`) · (v3, D-046) `alerts`([flightId, id], idx `byFlight`). v1의 `manualIndex`·`melItems`는 v2에서 삭제. **스토어 추가 = DB_VERSION 올리고 `upgrade`에 `if (oldVersion < 2)` 추가**
 - `settings.ts` — `gasUrl`, `gasToken`, `lastSyncAt`, `disclaimerAckAt`, `activeFlightId`
 
 ### 3.3 동기화 `src/sync/`
@@ -250,6 +250,7 @@ IPBS/
 - 저장: `ops/store.ts` `useKey`·`putKey`·`useDraft`(입력 칸, 0.4초 뒤 저장) → IndexedDB `settings`
 
 ### 3.7r 합동 브리핑 (D-083)
+- `features/wtb/` — WTB(D-113): `preprocess`(그림자 보정) → `ocr`(tesseract.js, 파일은 `ocr/`) → `parse`(칸·검산) → `WtbDialogs`(확인·비교 창) → `store`(추가만). `WtbCard`는 WEIGHTS 카드 안
 - `features/joint/cities.ts` — 공항 → 한국어 도시 이름(D-086)
 - `features/joint/template.ts` — 원고 틀 문법·`parseTemplate`·`autoValues`(OFP 자동 값)·`turbParts`·`renderText`·`activeItems`·`GENERIC_ITEMS`(제목·OFP 값만)
 - `features/joint/JointBrief.tsx` — Ops 탭 "합동 브리핑": 체크리스트(편집) + 원고. 목록 = 기기 `jointItems` → 회사 기준 파일 `jointBrief.items` → `GENERIC_ITEMS`. 비행별 상태 `joint:<flightId>`(`useDraft`), 마지막 입력 `jointLast`

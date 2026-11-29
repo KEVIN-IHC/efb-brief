@@ -17,6 +17,9 @@ import { flightIdFor, useActiveFlight } from '../../flight/activeFlight';
 import { kbProps, useAppKeyboard } from '../../../app/AppKeyboard';
 import { depShift, eraTimes } from '../eraTimes';
 import { focusTurbZone } from '../turbulence';
+import { useWtb } from '../../wtb/store';
+import { WtbButtons, WtbCells, WtbFoot } from '../../wtb/WtbCard';
+import { Notice, revName } from '../../wtb/WtbDialogs';
 
 const U = (o: OfpData) => o.unit.toUpperCase();
 const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -278,16 +281,19 @@ const loadOf = (s: string | undefined, k: string) => {
 };
 
 export function WeightBlock({ o }: { o: OfpData }) {
+  const revs = useWtb(flightIdFor(o));
+  const w = revs[0];
   const rows = [
-    ['ZFW', 'MZFW', o.weights.zfw],
-    ['TOW', 'MTOW', o.weights.tow],
-    ['LDW', 'MLDW', o.weights.lw],
+    ['ZFW', 'MZFW', o.weights.zfw, w?.v.zfw],
+    ['TOW', 'MTOW', o.weights.tow, w?.v.tow],
+    ['LDW', 'MLDW', o.weights.lw, w?.v.law],
   ] as const;
   const pc = paxClasses(o.pax);
   const paxW = loadOf(o.cargo, 'PAX');
   const cargoW = loadOf(o.cargo, 'CARGO');
+  const cols = w ? 5 : 4;
   return (
-    <DocSection title={`Weights · ${U(o)}`}>
+    <DocSection title={`Weights · ${U(o)}`} meta={<WtbButtons o={o} />} className="wtb-card">
       {pc && (
         <div className="pax-row">
           {pc.cls.map((c) => (
@@ -301,37 +307,61 @@ export function WeightBlock({ o }: { o: OfpData }) {
           </span>
         </div>
       )}
-      <table className="dt">
+      {w && <WtbCells r={w} />}
+      <table className={`dt ${w ? 'wtb-t' : ''}`}>
         <thead>
           <tr>
             <th />
             <th className="r">PLAN</th>
+            {w && <th className="r c-accent">{revName(w.rev)}</th>}
             <th className="r">LIMIT</th>
             <th className="r">MARGIN</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map(([k, lk, p]) => {
-            const m = limitMargin(p, o.unit);
+          {rows.map(([k, lk, p, act]) => {
+            // WTB가 있으면 여유는 실제 값으로 (값을 못 읽은 칸은 계획으로 대신하지 않음)
+            const shown = w ? (act ?? null) : p.planned;
+            const m = shown === null ? null : limitMargin({ ...p, planned: shown }, o.unit);
             return (
               <tr key={k}>
                 <td>
                   {k}
-                  <div className="meter thin">
-                    <span className={`lv-bg-${m.level}`} style={{ width: `${Math.min(100, (p.planned / p.limit) * 100)}%` }} />
-                  </div>
+                  {m && shown !== null && (
+                    <div className="meter thin">
+                      <span className={`lv-bg-${m.level}`} style={{ width: `${Math.min(100, (shown / p.limit) * 100)}%` }} />
+                    </div>
+                  )}
                 </td>
-                <td className="r mono strong">{fmtKg(p.planned)}</td>
+                <td className={`r mono ${w ? '' : 'strong'}`}>{fmtKg(p.planned)}</td>
+                {w && (
+                  <td className="r mono strong c-accent">
+                    {shown === null ? '—' : fmtKg(shown)}
+                    {shown !== null && <span className="wtb-d">{fmtSigned(shown - p.planned)}</span>}
+                  </td>
+                )}
                 <td className="r mono muted">
-                  <span className="lim-k">{lk}</span> {fmtKg(p.limit)}
+                  {!w && <span className="lim-k">{lk}</span>} {fmtKg(p.limit)}
                 </td>
-                <td className={`r mono c-${m.level}`}>{fmtSigned(m.margin)}</td>
+                <td className={`r mono ${m ? `c-${m.level}` : ''}`}>{m ? fmtSigned(m.margin) : '—'}</td>
               </tr>
             );
           })}
+          {w && (
+            <tr>
+              <td>TOF</td>
+              <td className="r mono">{fmtKg(o.fuel.block - o.fuel.taxi)}</td>
+              <td className="r mono strong c-accent">
+                {w.v.tof === null ? '—' : fmtKg(w.v.tof)}
+                {w.v.tof !== null && <span className="wtb-d">{fmtSigned(w.v.tof - (o.fuel.block - o.fuel.taxi))}</span>}
+              </td>
+              <td />
+              <td />
+            </tr>
+          )}
           {(paxW != null || cargoW != null) && (
             <tr className="row-load">
-              <td colSpan={4} className="mono small">
+              <td colSpan={cols} className="mono small">
                 {paxW != null && <>PAX {fmtKg(paxW)}</>}
                 {cargoW != null && <> · CARGO {fmtKg(cargoW)}</>}
                 {paxW != null && cargoW != null && o.weights.payload - paxW - cargoW > 0 && <> · 기타 {fmtKg(o.weights.payload - paxW - cargoW)}</>}
@@ -346,6 +376,8 @@ export function WeightBlock({ o }: { o: OfpData }) {
         {o.weights.extraLimits?.map((l) => <Cell key={l.label} k={l.label} v={fmtKg(l.value)} />)}
       </div>
       <AgtowDetails o={o} />
+      {w?.notice && <Notice text={w.notice} />}
+      {w && <WtbFoot revs={revs} />}
       {o.pax && !pc && <p className="doc-foot mono">{o.pax}</p>}
     </DocSection>
   );
