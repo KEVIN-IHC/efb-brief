@@ -8,7 +8,7 @@ import { toDocLines } from './lines';
 import { splitSections } from './sections';
 import type { CheckResult, ExtractorResult, ParseResult } from './types';
 
-export const AVIATOR_PARSER_VERSION = 'aviator-1.11'; // 1.11: REFILE FLT PLAN 결정 지점·Refile 공항·교체 (D-110) · 1.10: 3% ERA 도착 예상(ETA)·기준 지점(COC) · 1.9: FL250 이상 OT를 영하로 읽음 · 1.8: ATS FPL 장비·Item 18 저장 (D-104) · 1.7: 도착지 현지 시각 차이 (D-086) · 1.6: 계획 방식 3%/5%·REFILE·EDTO (D-082) · 1.5: SPEED SKD·2ND-$ (D-079) · 1.4: 항로·OFP 번호 일치 확인 (D-067) · 1.3: NOTAM 패키지 추출 (Phase 4)
+export const AVIATOR_PARSER_VERSION = 'aviator-1.12'; // 1.12: 노트 묶음·줄 (D-114) · 1.11: REFILE FLT PLAN 결정 지점·Refile 공항·교체 (D-110) · 1.10: 3% ERA 도착 예상(ETA)·기준 지점(COC) · 1.9: FL250 이상 OT를 영하로 읽음 · 1.8: ATS FPL 장비·Item 18 저장 (D-104) · 1.7: 도착지 현지 시각 차이 (D-086) · 1.6: 계획 방식 3%/5%·REFILE·EDTO (D-082) · 1.5: SPEED SKD·2ND-$ (D-079) · 1.4: 항로·OFP 번호 일치 확인 (D-067) · 1.3: NOTAM 패키지 추출 (Phase 4)
 
 export function parseAviatorOfp(rawText: string): ParseResult {
   const lines = toDocLines(rawText);
@@ -119,6 +119,7 @@ function assemble(ctx: ExtractCtx, texts: string[]): OfpData | undefined {
     crzWind: ctx.av.wind ? { fls: ctx.av.wind.fls, isa: ctx.av.wind.isa, points: ctx.av.wind.points } : undefined,
     mel: (d?.mel ?? []).map(({ line: _l, ...m }) => m),
     notes: (d?.notes ?? []).map((n) => n.text),
+    noteItems: (d?.notes ?? []).map((n) => ({ sec: n.sec, lines: n.lines })),
     pax: d?.pax?.value,
     cargo: d?.cargo?.value,
     fuelStats: d?.stats ? { period: d.stats.period, items: d.stats.items } : undefined,

@@ -380,14 +380,15 @@ export interface AviatorDispatch {
   cargo?: Traced<string>;
   stats?: { period?: string; items: { label: string; value: number }[]; line: number };
   mel: (OfpMelItem & { line: number })[];
-  notes: { text: string; line: number }[];
+  notes: { text: string; line: number; sec: string; lines: { text: string; sub: boolean }[] }[];
 }
 
 export function parseDispatch(lines: DocLine[]): AviatorDispatch {
   const d: AviatorDispatch = { mel: [], notes: [] };
   let sec = 0;
   let inStats = false;
-  let cur: { text: string; line: number } | null = null;
+  let cur: AviatorDispatch['notes'][number] | null = null;
+  let secName = '';
   const push = () => {
     if (cur && cur.text.trim()) d.notes.push({ ...cur, text: cur.text.replace(/\s+/g, ' ').trim() });
     cur = null;
@@ -400,6 +401,7 @@ export function parseDispatch(lines: DocLine[]): AviatorDispatch {
     if ((m = /^\s*(\d)\.\s+\S/.exec(t))) {
       push();
       sec = Number(m[1]);
+      secName = t.trim().replace(/^\d\.\s+/, '');
       inStats = false;
       continue;
     }
@@ -430,11 +432,19 @@ export function parseDispatch(lines: DocLine[]): AviatorDispatch {
     if (/_{4,}/.test(t)) continue; // 서명·기입란
     if ((m = /^\s*-\s+(.*)$/.exec(t))) {
       push();
-      cur = { text: m[1], line: l.n };
+      cur = { text: m[1], line: l.n, sec: secName, lines: [{ text: m[1].trim(), sub: false }] };
     } else if ((m = /^\s*\*\s+(.*)$/.exec(t))) {
-      if (cur) cur.text += ` · ${m[1]}`;
-      else cur = { text: m[1], line: l.n };
-    } else if (cur && t.trim()) cur.text += ` ${t.trim()}`;
+      if (cur) {
+        cur.text += ` · ${m[1]}`;
+        cur.lines.push({ text: m[1].trim(), sub: true });
+      } else cur = { text: m[1], line: l.n, sec: secName, lines: [{ text: m[1].trim(), sub: false }] };
+    } else if (cur && t.trim()) {
+      cur.text += ` ${t.trim()}`;
+      const last = cur.lines[cur.lines.length - 1];
+      // DISPATCH NOTES는 줄마다 뜻이 다를 수 있어 OFP 줄 그대로, 그 밖은 이어 붙임
+      if (sec === 5) cur.lines.push({ text: t.trim().replace(/\s+/g, ' '), sub: true });
+      else last.text += ` ${t.trim().replace(/\s+/g, ' ')}`;
+    }
   }
   push();
   return d;

@@ -165,6 +165,8 @@ export interface OfpData {
   edto?: { windows: { icao: string; from: string; to: string }[]; mostCritical?: string };
   mel: OfpMelItem[];
   notes: string[];
+  /** 노트 묶음 제목 + OFP 줄 그대로 (D-114). 예전 저장본에는 없음 */
+  noteItems?: { sec: string; lines: { text: string; sub: boolean }[] }[];
   pax?: string;
   cargo?: string;
   /** 노선 연료 소모 통계: 실제 − 계획 */

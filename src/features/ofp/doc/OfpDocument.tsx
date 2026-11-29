@@ -1,8 +1,9 @@
 // Lido식 OFP 요약 문서: FLIGHT(+ALTERNATES) → FUEL → WEIGHTS → RVSM → SYSTEMS PRE-FLIGHT → FMS → EDTO/ETP → MEL/CDL → NOTES
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { fmtFl, fmtHm, fmtKg, fmtSigned } from '../../../lib/format';
 import { formatLatLon } from '../../../lib/geo';
 import { formatDayZ, formatZ } from '../../../lib/time';
+import { airportUtcMin, localText } from '../../../lib/tz';
 import { etpMargin, fuelMargin, limitMargin } from '../margins';
 import { agtowCalc } from '../agtow';
 import { loadMelMatches, manualAircraft, openManualPage, type MelMatch } from '../../manual/lookup';
@@ -10,7 +11,7 @@ import { manualEvents } from '../../manual/store';
 import type { FuelRow, OfpData } from '../types';
 import { Cell, DocSection, LevelPill } from './ui';
 import { TurbulenceBlock } from './Turbulence';
-import { Dlt, FmsBlock, FmsCell, FmsInput, showHm, showKilo, RvsmBlock, SystemsBlock, type Fms } from './Fms';
+import { Dlt, FmsCell, FmsStrip, FmsInput, showHm, showKilo, RvsmBlock, SystemsBlock, type Fms } from './Fms';
 import { fmsKey, ofpRefs, parseHm, parseKilo, type FmsEntry } from '../../checks/checks';
 import { putKey, useDraft, useKey } from '../../ops/store';
 import { flightIdFor, useActiveFlight } from '../../flight/activeFlight';
@@ -87,12 +88,24 @@ export function opsPlan(o: OfpData): string {
   return parts.join(' · ') || '—';
 }
 
-export function FlightBlock({ o, onLine }: { o: OfpData; onLine?: (n: number) => void }) {
+/** UTC + 현지 시각 · UTC 차이 */
+function ZLocal({ iso, min }: { iso: string; min?: number }) {
+  const l = localText(iso, min);
+  return (
+    <>
+      {formatZ(iso)}
+      {l && <span className="flt-local">{l}</span>}
+    </>
+  );
+}
+
+export function FlightBlock({ o, onLine, fms }: { o: OfpData; onLine?: (n: number) => void; fms?: Fms }) {
   const h = o.header;
   const sp = h.speedPlan;
   const altn = o.alternates.filter((a) => a.role.startsWith('DEST')).map((a) => a.icao);
   return (
     <DocSection title="Flight" meta={[h.planNo && `PLAN ${h.planNo}`, h.computedAt && `COMPUTED ${h.computedAt}`].filter(Boolean).join(' · ')} className="span-all">
+      <div className={fms ? 'flt-top' : undefined}>
       <div className="flt-hero">
         <div className="flt-no mono">{h.flightNo}</div>
         <div className="flt-route mono">
@@ -113,15 +126,17 @@ export function FlightBlock({ o, onLine }: { o: OfpData; onLine?: (n: number) =>
         )}
         {sp && (
           <div className="flt-sub mono">
-            {[sp.clb && `CLB ${sp.clb}`, sp.crz && `CRZ CI${sp.crz}`, sp.dsc && `DSC ${sp.dsc}`, sp.apmsPct !== undefined && `APMS ${sp.apmsPct}%`].filter(Boolean).join(' · ')}
+            {[sp.clb && `CLB ${sp.clb}`, sp.crz && `CRZ CI${sp.crz}`, sp.dsc && `DSC ${sp.dsc}`].filter(Boolean).join(' · ')}
           </div>
         )}
       </div>
-      <div className="cells">
-        <Cell k="ETD" v={formatZ(h.std)} />
-        <Cell k="ETA" v={formatZ(h.sta)} />
+      {fms && <FmsStrip fms={fms} dist={ofpRefs(o).dist} maxFl={ofpRefs(o).maxFl} />}
+      </div>
+      <div className="cells flt-cells">
+        <Cell k="ETD" v={<ZLocal iso={h.std} min={airportUtcMin(h.dep, h.std)} />} />
+        <Cell k="ETA" v={<ZLocal iso={h.sta} min={h.arrUtcMin ?? airportUtcMin(h.arr, h.sta)} />} />
         <Cell k="FLT TIME" v={fmtHm(h.airMin)} />
-        <Cell k="MAX FL" v={fmtFl(h.cruiseFl)} />
+        <Cell k="APMS" v={sp?.apmsPct !== undefined ? `${sp.apmsPct}%` : '—'} />
         <Cell k="CI" v={Number.isFinite(h.costIndex) ? h.costIndex : '—'} />
         <Cell k="AVG W/T" v={h.avgWindTemp ?? '—'} />
         <Cell k="OPS PLAN" v={opsPlan(o)} tone={h.plan?.contPct === 3 || h.plan?.refile?.length || h.edtoRule || h.plan?.edto ? 'warn' : undefined} />
@@ -418,6 +433,9 @@ function AlternatesTable({ o }: { o: OfpData }) {
   );
 }
 
+/** Driftdown W 글자 (OFP 범례) */
+const W_TEXT: Record<string, string> = { M: 'MSA', D: 'FUEL DUMP', F: 'DIVERT FUEL', S: 'SPIRAL', ' ': '' };
+
 export function EtpBlock({ o }: { o: OfpData }) {
   if (!o.etps.length && !o.edtoAirports.length) return null;
   return (
@@ -427,7 +445,7 @@ export function EtpBlock({ o }: { o: OfpData }) {
           const m = etpMargin(e, o.unit);
           const critical = o.edto?.mostCritical && Number(o.edto.mostCritical.replace(/\D/g, '')) === Number(e.name.replace(/\D/g, ''));
           // Driftdown 표는 뺌(D-100) — W 표시(M·D·F·S)만 어느 방식에 붙었는지
-          const flagModes = (e.scenarios ?? []).filter((x) => x.flags?.trim()).map((x) => `${x.flags.trim()} ${x.mode}`);
+          const flagModes = (e.scenarios ?? []).filter((x) => x.flags?.trim()).map((x) => `${[...x.flags.trim()].map((c) => W_TEXT[c] ?? c).join('/')} ${x.mode}`);
           return (
             <div key={e.name} className={`etp ${m ? `lv-border-${m.level}` : ''}`}>
               <div className="etp-head">
@@ -454,7 +472,6 @@ export function EtpBlock({ o }: { o: OfpData }) {
         })}
       </div>
       <EraTimes o={o} />
-      {o.etps.some((e) => e.scenarios?.some((s) => s.flags)) && <p className="doc-foot mono">DRIFTDOWN W: M-MSA · D-FUEL DUMP REQ · F-DIVERT FUEL REQ · S-SPIRAL DESCENT (방식별 연료 표는 OFP 원문)</p>}
       {!o.etps.some((e) => e.criticalFuel !== undefined) && o.etps.length > 0 && (
         <p className="doc-foot muted">이 OFP 양식에는 ETP 임계 연료(CFR)가 명시되어 있지 않아 여유 판정을 하지 않습니다.</p>
       )}
@@ -583,18 +600,62 @@ export function MelBlock({ o }: { o: OfpData }) {
   );
 }
 
+/** 노트 글에서 종류 이름표 (낱말 기준, 원문은 그대로) */
+const NOTE_TAGS: [RegExp, string, boolean][] = [
+  [/\bTURB|\bCB\b|SIG ?WX|\bVA(AC)?\b/i, 'WX', true],
+  [/SPECIAL AIRPORT/i, 'AIRPORT', true],
+  [/\bEDTO\b/i, 'EDTO', false],
+  [/MEL|CDL/i, 'MEL', false],
+  [/FUEL|\bCCF\b|\bTANK\b|\bDISC\b/i, 'FUEL', false],
+  [/ALTIMETER|RVSM/i, 'RVSM', false],
+  [/FPL|ROUTE|\bRTE\b|\bAWY\b/i, 'ROUTE', false],
+];
+/** DISC FUEL DUE TO … TURB 처럼 연료 이야기가 먼저면 FUEL */
+const noteTag = (t: string) => (/^(DISC|CCF|TANK|TRIP FUEL)\b/i.test(t) ? NOTE_TAGS[4] : NOTE_TAGS.find(([re]) => re.test(t)));
+const SEVERE = /\b(?:MOD TO SEV|SEV)\b(?: TURB)?|HIGH SR ?\([^)]*\)/g;
+function NoteText({ t }: { t: string }) {
+  const out: (string | JSX.Element)[] = [];
+  let at = 0;
+  for (const m of t.matchAll(SEVERE)) {
+    out.push(t.slice(at, m.index), <b key={m.index} className="c-warn">{m[0]}</b>);
+    at = m.index! + m[0].length;
+  }
+  return <>{[...out, t.slice(at)]}</>;
+}
+
 export function NotesBlock({ o }: { o: OfpData }) {
+  const items = o.noteItems ?? o.notes.map((n) => ({ sec: '', lines: n.split(' · ').map((text, i) => ({ text, sub: i > 0 })) }));
   return (
-    <DocSection title="Dispatch notes" meta={`${o.notes.length}`}>
-      <ol className="doc-notes">
-        {o.notes.map((n, i) => (
-          <li key={i}>{n}</li>
-        ))}
-      </ol>
+    <DocSection title="Dispatch notes" meta={`${items.length}`} className="span-all">
+      <div className="dn">
+        {items.map((n, i) => {
+          const tag = noteTag(n.lines.map((l) => l.text).join(' '));
+          return (
+            <Fragment key={i}>
+              {n.sec && n.sec !== items[i - 1]?.sec && <div className="dn-sec">{n.sec}</div>}
+              <div className="dn-row">
+                <span className={`dn-tag ${tag?.[2] ? 'hot' : ''}`}>{tag?.[1] ?? 'NOTE'}</span>
+                <div>
+                  <NoteText t={n.lines[0].text} />
+                  {n.lines.length > 1 && (
+                    <ul>
+                      {n.lines.slice(1).map((l, j) => (
+                        <li key={j}>
+                          <NoteText t={l.text} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </Fragment>
+          );
+        })}
+      </div>
       {o.fuelStats && (
         <div className="stats-line">
           <span className="cell-k">ROUTE FUEL STAT {o.fuelStats.period ? `· ${o.fuelStats.period}` : ''} · ACTUAL − PLAN</span>
-          <div className="cells compact">
+          <div className="cells compact stat3">
             {o.fuelStats.items.map((s) => (
               <Cell key={s.label} k={s.label} v={fmtSigned(s.value)} tone={s.value > o.fuel.extra + o.fuel.contingency ? 'warning' : undefined} />
             ))}
@@ -610,16 +671,17 @@ export function OfpDocument({ o, onLine }: { o: OfpData; onLine?: (n: number) =>
   const fms = useDraft<FmsEntry>(fmsKey(flightIdFor(o)), {});
   return (
     <div className="page-grid doc">
-      {/* 순서 (D-088·D-090): FLIGHT(+ALTERNATES) → FUEL · WEIGHTS → RVSM · SYSTEMS → FMS */}
-      <FlightBlock o={o} onLine={onLine} />
+      {/* 순서 (D-088·D-090·D-114): FLIGHT(+FMS·ALTERNATES) → FUEL · WEIGHTS → RVSM · SYSTEMS → ETP · (난류 + MEL) → 노트 */}
+      <FlightBlock o={o} onLine={onLine} fms={fms} />
       <FuelBlock o={o} fms={fms} />
       <WeightBlock o={o} />
       <RvsmBlock fms={fms} />
       <SystemsBlock fms={fms} flightMin={ofpRefs(o).flightMin} />
-      <FmsBlock fms={fms} dist={ofpRefs(o).dist} maxFl={ofpRefs(o).maxFl} />
       <EtpBlock o={o} />
-      <TurbulenceBlock o={o} onZone={(z) => focusTurbZone(z, 'popup')} />
-      <MelBlock o={o} />
+      <div className="ofp-col">
+        <TurbulenceBlock o={o} onZone={(z) => focusTurbZone(z, 'popup')} />
+        <MelBlock o={o} />
+      </div>
       <NotesBlock o={o} />
     </div>
   );

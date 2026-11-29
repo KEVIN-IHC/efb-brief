@@ -108,78 +108,40 @@ function Hemi({ fms, k, a, b }: { fms: Fms; k: 'latH' | 'lonH'; a: string; b: st
   );
 }
 
-/** FMS 카드 (FLIGHT 카드에서 분리): DIST·FL·GATE·COORD */
-export function FmsBlock({ fms, dist, maxFl }: { fms: Fms; dist?: number; /** OFP 순항고도 = MAX FL ± 기준 */ maxFl?: number }) {
+/** FLIGHT 카드 오른쪽 위 FMS 입력 (D-114: FMS 카드를 옮김) — DIST·FL·GATE·COORD */
+export function FmsStrip({ fms, dist, maxFl }: { fms: Fms; dist?: number; /** OFP 순항고도 = MAX FL ± 기준 */ maxFl?: number }) {
   const [e] = fms;
-  const dd = (v: number | undefined, ref: number | undefined) => (v === undefined || ref === undefined ? undefined : v - ref);
+  const d = parseNum(e.dist);
+  const focus = (ev: { currentTarget: HTMLElement; target: EventTarget }) => !(ev.target instanceof HTMLInputElement) && ev.currentTarget.querySelector<HTMLInputElement>('input')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+  const cell = (c: string, k: ReactNode, input: ReactNode) => (
+    <label className={`fs-c ${c}`} onClick={focus}>
+      <span className="cell-k">{k}</span>
+      {input}
+    </label>
+  );
   return (
-    <DocSection title="FMS">
-      <table className="dt fms-t2">
-        <colgroup>
-          <col style={{ width: '30%' }} />
-          <col style={{ width: '30%' }} />
-          <col style={{ width: '40%' }} />
-        </colgroup>
-        <thead>
-          <tr>
-            <th />
-            <th className="r">OFP</th>
-            <th className="r fms-h">FMS</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>DIST</td>
-            <td className="r mono">{dist !== undefined ? nf.format(dist) : '—'}</td>
-            <FmsCell d={<Dlt d={dd(parseNum(e.dist), dist)} />}>
-              <FmsInput fms={fms} k="dist" ph="NM" mode="numeric" show={showNum} label="DIST" step={{ kind: 'num', plan: dist }} />
-            </FmsCell>
-          </tr>
-          <tr>
-            <td>MAX FL</td>
-            <td className="r mono muted">—</td>
-            <FmsCell>
-              <FmsInput fms={fms} k="maxFl" ph="FL" mode="numeric" show={showFl} label="MAX FL" step={{ kind: 'num', plan: maxFl }} />
-            </FmsCell>
-          </tr>
-          <tr>
-            <td>OPT FL</td>
-            <td className="r mono muted">—</td>
-            <FmsCell>
-              <FmsInput fms={fms} k="optFl" ph="FL" mode="numeric" show={showFl} label="OPT FL" step={{ kind: 'num', plan: parseFl(e.maxFl) ?? maxFl, planLabel: 'MAX FL' }} />
-            </FmsCell>
-          </tr>
-          <tr>
-            <td>EO FL</td>
-            <td className="r mono muted">—</td>
-            <FmsCell>
-              <FmsInput fms={fms} k="eoFl" ph="FL" mode="numeric" show={showFl} label="EO FL" step={{ kind: 'num' }} />
-            </FmsCell>
-          </tr>
-          <tr>
-            <td>GATE</td>
-            <td className="r mono muted">—</td>
-            <FmsCell>
-              <FmsInput fms={fms} k="gate" ph="GATE" mode="text" show={(r) => r.toUpperCase()} label="GATE" />
-            </FmsCell>
-          </tr>
-          <tr>
-            <td>COORD</td>
-            <td className="r mono muted">LAT</td>
-            <FmsCell d={<Hemi fms={fms} k="latH" a="N" b="S" />}>
-              <FmsInput fms={fms} k="lat" ph="DD MM.M" mode="numeric" show={(r) => fmtCoord(r, 2)} label="LAT" />
-            </FmsCell>
-          </tr>
-          <tr>
-            <td />
-            <td className="r mono muted">LON</td>
-            <FmsCell d={<Hemi fms={fms} k="lonH" a="E" b="W" />}>
-              <FmsInput fms={fms} k="lon" ph="DDD MM.M" mode="numeric" show={(r) => fmtCoord(r, 3)} label="LON" />
-            </FmsCell>
-          </tr>
-        </tbody>
-      </table>
-    </DocSection>
+    <div className="fs" aria-label="FMS 입력">
+      <div className="fs-h">FMS</div>
+      {cell('s3', <>DIST {dist !== undefined && <span className="mono">{nf.format(dist)}</span>} <Dlt d={d === undefined || dist === undefined ? undefined : d - dist} /></>, <FmsInput fms={fms} k="dist" ph="NM" mode="numeric" show={showNum} label="DIST" step={{ kind: 'num', plan: dist }} />)}
+      {cell('s3', 'GATE', <FmsInput fms={fms} k="gate" ph="GATE" mode="text" show={(r) => r.toUpperCase()} label="GATE" />)}
+      {cell('s2', 'MAX FL', <FmsInput fms={fms} k="maxFl" ph="FL" mode="numeric" show={showFl} label="MAX FL" step={{ kind: 'num', plan: maxFl }} />)}
+      {cell('s2', 'OPT FL', <FmsInput fms={fms} k="optFl" ph="FL" mode="numeric" show={showFl} label="OPT FL" step={{ kind: 'num', plan: parseFl(e.maxFl) ?? maxFl, planLabel: 'MAX FL' }} />)}
+      {cell('s2', 'EO FL', <FmsInput fms={fms} k="eoFl" ph="FL" mode="numeric" show={showFl} label="EO FL" step={{ kind: 'num' }} />)}
+      <div className="fs-c s3">
+        <span className="cell-k">LAT</span>
+        <span className="fs-co">
+          <Hemi fms={fms} k="latH" a="N" b="S" />
+          <FmsInput fms={fms} k="lat" ph="DD MM.M" mode="numeric" show={(r) => fmtCoord(r, 2)} label="LAT" />
+        </span>
+      </div>
+      <div className="fs-c s3">
+        <span className="cell-k">LON</span>
+        <span className="fs-co">
+          <Hemi fms={fms} k="lonH" a="E" b="W" />
+          <FmsInput fms={fms} k="lon" ph="DDD MM.M" mode="numeric" show={(r) => fmtCoord(r, 3)} label="LON" />
+        </span>
+      </div>
+    </div>
   );
 }
 

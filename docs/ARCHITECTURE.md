@@ -250,6 +250,7 @@ IPBS/
 - 저장: `ops/store.ts` `useKey`·`putKey`·`useDraft`(입력 칸, 0.4초 뒤 저장) → IndexedDB `settings`
 
 ### 3.7r 합동 브리핑 (D-083)
+- `lib/tz.ts` — 공항 → 시간대, 현지 시각 글(D-114)
 - `features/wtb/` — WTB(D-113): `preprocess`(그림자 보정) → `ocr`(tesseract.js, 파일은 `ocr/`) → `parse`(칸·검산) → `WtbDialogs`(확인·비교 창) → `store`(추가만). `WtbCard`는 WEIGHTS 카드 안
 - `features/joint/cities.ts` — 공항 → 한국어 도시 이름(D-086)
 - `features/joint/template.ts` — 원고 틀 문법·`parseTemplate`·`autoValues`(OFP 자동 값)·`turbParts`·`renderText`·`activeItems`·`GENERIC_ITEMS`(제목·OFP 값만)

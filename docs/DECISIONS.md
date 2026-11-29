@@ -883,3 +883,14 @@
   6. 확인자 이름(INFO CHKD BY)은 값으로 읽지 않음 (사진 안에는 남음)
 - **보류** 비행 결과자료 PDF(사용자 요청)
 - **영향** `features/wtb/*`(새), `ofp/doc/OfpDocument.tsx`, `db/schema.ts`(v5 `wtb`), `vite.config.ts`(ocr/ 파일), `app/styles.css`, `package.json`(tesseract.js·core·eng)
+
+### D-114 OFP 탭 손글씨 요청 (FLIGHT 안 FMS · 현지 시각 · 난류 · 노트)
+- **날짜** 2026-11-30 (사용자: 11/20에 저장한 OFP 화면 PDF에 손글씨로 표시 — "빨간 곳에 FMS 입력 옮기기", "지역별 Local time도, UTC 기준 ± 얼마인지", "좀 더 보기 좋게")
+- **결정**
+  1. FMS 카드를 없애고 입력 칸을 FLIGHT 카드 오른쪽 위로(큰 숫자). Briefing의 FLIGHT에는 없음. D-088·D-090 순서 중 FMS 카드만 바뀜
+  2. MAX FL 칸 삭제 → 그 자리에 APMS (속도 줄에서는 뺌)
+  3. ETD·ETA 아래 현지 시각 · UTC 차이. 도착은 OFP 값 먼저, 출발은 앱 공항 시간대 표(서머타임 포함, `lib/tz.ts`). 표에 없으면 표시하지 않음
+  4. ETP: Driftdown 범례 글 삭제. W 표시는 글자 대신 뜻(MSA LRC)으로 남김 (표는 D-100에서 이미 삭제)
+  5. 난류: 큰 SR 숫자·비행 중 위치 막대, 설명 글 2개 삭제. 임계값이 임시라는 표시는 제목 줄 "임시 기준"으로 남김. 난류 아래에 MEL을 쌓음
+  6. Dispatch notes: OFP 묶음 제목·줄 그대로 + 종류 이름표(앱이 낱말로 고름). 파서 `aviator-1.12`
+- **영향** `ofp/doc/{OfpDocument,Fms,Turbulence}.tsx`, `ofp/parser/{aviator,index}.ts`, `ofp/types.ts`, `lib/tz.ts`(새), `app/styles.css`
