@@ -135,11 +135,11 @@ export function winTime(w: Window): string {
   if (w.role === 'ETP' || w.role === 'EDTO') return `착륙 예상 ${Z(w.from + 3_600_000)}${w.to - w.from > 2.2 * 3_600_000 ? `–${Z(w.to - 3_600_000)}` : ''}`;
   return `${Z(w.from)}–${Z(w.to)}`;
 }
-/** 역할 줄의 둘째 줄 (판정 창 · 담당 구간 / 결정 지점, 없으면 근거) */
+/** 역할 줄의 둘째 줄 (ERA COVERAGE / 결정 지점, 없으면 근거) */
 export function winDetail(w: Window): string {
-  const a = w.at ? `판정 ${Z(w.from)}–${Z(w.to)}` : w.role === 'ETP' || w.role === 'EDTO' ? `운항 ${Z(w.from)}–${Z(w.to)}` : '';
-  const s = !w.seg ? '' : w.seg.from === w.seg.to ? `결정 지점 ${w.seg.from} ${Z(w.seg.fromT)}` : `담당 구간 ${w.seg.from} ${Z(w.seg.fromT)} → ${w.seg.to} ${Z(w.seg.toT)}`;
-  return [a, s].filter(Boolean).join(' · ') || w.basis;
+  const a = w.at ? '' : w.role === 'ETP' || w.role === 'EDTO' ? `운항 ${Z(w.from)}–${Z(w.to)}` : '';
+  const s = !w.seg ? '' : w.seg.from === w.seg.to ? `결정 지점 ${w.seg.from} ${Z(w.seg.fromT)}` : `ERA COVERAGE ${w.seg.from} ${Z(w.seg.fromT)} → ${w.seg.to} ${Z(w.seg.toT)}`;
+  return [a, s].filter(Boolean).join(' · ') || (w.at ? '' : w.basis);
 }
 
 export interface Relation {

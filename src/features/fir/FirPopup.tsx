@@ -2,13 +2,13 @@
 // 진입 지점·시각(OFP) + 개인 통신표(편집) + 회사 FOM 데이터링크 절차 📖 (FIR별 절차가 있으면 그 FIR 줄 강조)
 import { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
-import { airacAge, airacOf } from '../../lib/airac';
 import { formatDayZ } from '../../lib/time';
 import { docPages, openManualPage, type ManualTarget } from '../manual/lookup';
 import { listManuals, manualEvents } from '../manual/store';
 import { useActiveFlight } from '../flight/activeFlight';
-import { FIR_COMM_FIELDS, useFirComm } from './commTable';
+import { useFirComm } from './commTable';
 import { FirCommSheet } from './FirCommSection';
+import { FirCommView } from './FirCommView';
 import { firSequence } from './sequence';
 
 export const useFirPopup = create<{ icao: string | null }>(() => ({ icao: null }));
@@ -112,19 +112,7 @@ export function FirPopup() {
 
           <h4 className="fir-pop-h">통신 방법 (개인 통신표)</h4>
           {c ? (
-            <dl className="fir-comm">
-              {FIR_COMM_FIELDS.filter((f) => c[f.key] && f.key !== 'source').map((f) => (
-                <div key={f.key} className={f.key === 'note' ? 'wide' : ''}>
-                  <dt>{f.label}</dt>
-                  <dd className={f.key === 'note' ? '' : 'mono'}>{c[f.key]}</dd>
-                </div>
-              ))}
-              <div className="wide fir-src small muted">
-                {c.source ? `출처: ${c.source}` : '출처 없음'}
-                {c.updatedAt ? ` · 입력 ${c.updatedAt.slice(0, 10)} (AIRAC ${airacOf(c.updatedAt).id})` : ''}
-              </div>
-              {(airacAge(c.updatedAt, now) ?? 0) > 0 && <div className="wide small c-caution">입력 후 AIRAC {airacAge(c.updatedAt, now)}주기 지남 — 최신 AIP·차트로 다시 확인</div>}
-            </dl>
+            <FirCommView c={c} now={now} />
           ) : (
             <p className="small muted">
               이 FIR 통신표가 비어 있습니다. <b>통신표 편집</b>으로 직접 넣거나, Briefing의 FIR · 통신 카드에서 <b>통신표 가져오기</b>(JSON)로 한 번에 넣을 수 있습니다.

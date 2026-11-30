@@ -122,25 +122,25 @@ export function FmsStrip({ fms, dist, maxFl }: { fms: Fms; dist?: number; /** OF
   return (
     <div className="fs" aria-label="FMS 입력">
       <div className="fs-h">FMS</div>
-      {cell('s3', <>DIST {dist !== undefined && <span className="mono">{nf.format(dist)}</span>} <Dlt d={d === undefined || dist === undefined ? undefined : d - dist} /></>, <FmsInput fms={fms} k="dist" ph="NM" mode="numeric" show={showNum} label="DIST" step={{ kind: 'num', plan: dist }} />)}
       {cell('s3', 'GATE', <FmsInput fms={fms} k="gate" ph="GATE" mode="text" show={(r) => r.toUpperCase()} label="GATE" />)}
-      {cell('s2', 'MAX FL', <FmsInput fms={fms} k="maxFl" ph="FL" mode="numeric" show={showFl} label="MAX FL" step={{ kind: 'num', plan: maxFl }} />)}
-      {cell('s2', 'OPT FL', <FmsInput fms={fms} k="optFl" ph="FL" mode="numeric" show={showFl} label="OPT FL" step={{ kind: 'num', plan: parseFl(e.maxFl) ?? maxFl, planLabel: 'MAX FL' }} />)}
-      {cell('s2', 'EO FL', <FmsInput fms={fms} k="eoFl" ph="FL" mode="numeric" show={showFl} label="EO FL" step={{ kind: 'num' }} />)}
-      <div className="fs-c s3">
+      <div className="fs-c s4">
         <span className="cell-k">LAT</span>
         <span className="fs-co">
           <Hemi fms={fms} k="latH" a="N" b="S" />
           <FmsInput fms={fms} k="lat" ph="DD MM.M" mode="numeric" show={(r) => fmtCoord(r, 2)} label="LAT" />
         </span>
       </div>
-      <div className="fs-c s3">
+      <div className="fs-c s5">
         <span className="cell-k">LON</span>
         <span className="fs-co">
           <Hemi fms={fms} k="lonH" a="E" b="W" />
           <FmsInput fms={fms} k="lon" ph="DDD MM.M" mode="numeric" show={(r) => fmtCoord(r, 3)} label="LON" />
         </span>
       </div>
+      {cell('s4', 'MAX FL', <FmsInput fms={fms} k="maxFl" ph="FL" mode="numeric" show={showFl} label="MAX FL" step={{ kind: 'num', plan: maxFl }} />)}
+      {cell('s4', 'OPT FL', <FmsInput fms={fms} k="optFl" ph="FL" mode="numeric" show={showFl} label="OPT FL" step={{ kind: 'num', plan: parseFl(e.maxFl) ?? maxFl, planLabel: 'MAX FL' }} />)}
+      {cell('s4', 'EO FL', <FmsInput fms={fms} k="eoFl" ph="FL" mode="numeric" show={showFl} label="EO FL" step={{ kind: 'num' }} />)}
+      {cell('s12', <>DIST {dist !== undefined && <span className="mono">{nf.format(dist)}</span>} <Dlt d={d === undefined || dist === undefined ? undefined : d - dist} /></>, <FmsInput fms={fms} k="dist" ph="NM" mode="numeric" show={showNum} label="DIST" step={{ kind: 'num', plan: dist }} />)}
     </div>
   );
 }
@@ -302,7 +302,6 @@ function RvsmLimits() {
           </tbody>
         </table>
       </div>
-      <p className="fms-limn">FOM 10.4.1.3 · FCOM PRO-SPO-RVSM (FL410 PFD↔ISIS 360). CRZ 200 초과 = Loss of Redundancy. ✓/⚠는 GND 값으로 비교.</p>
     </>
   );
 }
@@ -442,7 +441,6 @@ function SystemsPart({ fms, flightMin }: { fms: Fms; flightMin?: number }) {
         <CellIn fms={fms} k="oxyCrew" title="CREW" ph="PSI" mode="numeric" show={showNum} step={{ kind: 'num' }} />
         <CellIn fms={fms} k="oxyCabin" title="CABIN" ph="PSI" mode="numeric" show={showNum} step={{ kind: 'num', plan: parseNum(e.oxyCrew), planLabel: 'CREW' }} />
       </div>
-      <p className="fms-limn">오일 최소량 = OFP RAMP OUT 시간으로 계산(소수 첫째 자리 올림). 주황 = 두 값 중 큰 값보다 적음. 제목을 누르면 FCOM 원문.</p>
     </div>
   );
 }

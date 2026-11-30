@@ -28,12 +28,14 @@ import { PlanView } from '../vertical/PlanView';
 import { build as buildNotamViews } from '../notam/NotamPage';
 import { groupLabel } from '../notam/classify';
 import { relation, ROLE_LABEL, roleColor, winDetail, winTime } from '../notam/relevance';
+import { AbbrDock } from '../notam/AbbrDock';
 import { NotamMap } from '../notam/NotamMap';
 
 /** 회사 Pre-flight Briefing 점검 항목 순서 (Weather → NOTAM → OFP → ATS FPL 사본 대조 → 인가·Permit → 기타) */
 const STEPS: { id: string; t: string; sub: string }[] = [
   { id: 'ovw', t: '개요', sub: '편명·구간·시각·계획 방식' },
   { id: 'wx-dep', t: '기상 · 출발', sub: 'METAR·TAF · 판정' },
+  { id: 'etp', t: 'EDTO · ETP', sub: 'ETP·ERA 사용 시간' },
   { id: 'wx-rte', t: '기상 · 항로', sub: '바람·기온 · 난류 · SIGMET' },
   { id: 'wx-dst', t: '기상 · 목적지·교체', sub: '목적지·교체·ERA 시간' },
   { id: 'notam', t: 'NOTAM', sub: '출발·도착·교체·항로' },
@@ -114,7 +116,7 @@ function NotamBrief({ o }: { o: NonNullable<ReturnType<typeof useActiveFlight.ge
         </div>
       ))}
       <p className="doc-foot">
-        강조 분류(활주로·항행시설·공역)이면서 그 공항·FIR 시간창과 겹치는 것만. 공항 순서 = 출발 → 도착 → 교체 → 3% ERA·Refile → ETP → ERA, 공항 이름을 누르면 담당 구간 지도. 나머지·원문은{' '}
+        강조 분류(활주로·항행시설·공역)이면서 그 공항·FIR 시간창과 겹치는 것만. 공항 순서 = 출발 → 도착 → 교체 → 3% ERA·Refile → ETP → ERA, 공항 이름을 누르면 ERA COVERAGE 지도. 나머지·원문은{' '}
         <a href="#notam" className="linkish">
           NOTAM 탭
         </a>
@@ -182,8 +184,7 @@ function AirportCard({ a }: { a: AirportBrief }) {
                 <>
                   <b className="mono br-at">
                     {u.window.at.label} {hhmm(u.window.at.t)}
-                  </b>{' '}
-                  · 판정 <span className="mono">{hhmm(u.window.from)}–{hhmm(u.window.to)}</span>
+                  </b>
                 </>
               ) : (
                 <>
@@ -196,7 +197,7 @@ function AirportCard({ a }: { a: AirportBrief }) {
               {u.window.seg && (
                 <span className="mono">
                   {' '}
-                  · 담당 구간 {u.window.seg.from} {hhmm(u.window.seg.fromT)} → {u.window.seg.to} {hhmm(u.window.seg.toT)}
+                  · ERA COVERAGE {u.window.seg.from} {hhmm(u.window.seg.fromT)} → {u.window.seg.to} {hhmm(u.window.seg.toT)}
                 </span>
               )}
             </li>
@@ -418,6 +419,7 @@ export function BriefPage() {
       </>
     ),
     'wx-dep': wxPair(['DEP', 'TKOF ALTN'], ['DEP']),
+    etp: o.etps.length || o.edtoAirports.length ? <EtpBlock o={o} className="span-all" /> : <p className="muted small span-all">이 OFP에는 EDTO·ETP가 없습니다.</p>,
     'wx-rte': (
       <>
         <TurbulenceBlock o={o} onZone={(z) => focusTurbZone(z, 'popup')} className="span-all" />
@@ -438,7 +440,6 @@ export function BriefPage() {
     'wx-dst': (
       <>
         {wxPair(['DEST', 'ALTN'], ['DEST', 'ALTN'])}
-        <EtpBlock o={o} />
         {era.length > 0 && (
           <DocSection title={`항로 교체 후보 ${era.length}`} className="span-all">
             <button className="btn" onClick={() => setShowEra((v) => !v)}>
@@ -566,6 +567,7 @@ export function BriefPage() {
             </>
           )}
       {pager}
+      {step === 'notam' && <AbbrDock lift />}
       <p className="doc-foot span-all">
         보조 도구입니다. {brief.hasRules ? <>회사 기준 <span className="mono">{brief.rulesSource}</span> · </> : null}판정 = 받아 둔 METAR/TAF·OFP NOTAM · 차트 최저치가 회사 하한보다 높으면 차트 우선. 매뉴얼 위치는 📖. 운항 판단은 승인된 EFB·원본 매뉴얼·운항관리 기준.{' '}
         {data.refs && Object.keys(data.refs).length === 0 && brief.hasRules ? '매뉴얼을 가져오면 근거 링크가 열립니다.' : ''}

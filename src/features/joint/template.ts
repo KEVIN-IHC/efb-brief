@@ -31,7 +31,30 @@ export interface JbState {
   turb?: Record<number, number>;
   /** b) 첫 비행·교체 문단 넣기 (기본 켬) */
   firstFlight?: boolean;
+  /** 편조 (D-115) */
+  crew?: CrewSet;
+  /** 기장 이름 다음 사람들 (3P 2명 · 2SET 3명) — 첫 칸(PIC)은 "기장 이름" 입력 칸과 같은 값 */
+  crewNames?: string[];
 }
+
+/* ---------------- 편조 (D-115) ---------------- */
+
+export type CrewSet = '1SET' | '3P' | '2SET';
+export const PIC_LABEL = '기장 이름';
+/** 편조마다 PIC 다음 칸 이름 */
+export const CREW_SLOTS: Record<CrewSet, string[]> = { '1SET': ['부기장'], '3P': ['2P', '3P'], '2SET': ['부기장', '기장', '부기장'] };
+
+/** "기장 <기장 이름>" 자리의 글: PIC 이름 + 함께 운항하는 사람. 빈 칸은 건너뜀 */
+export function crewText(pic: string, st: JbState): string {
+  const set = st.crew ?? '1SET';
+  const n = CREW_SLOTS[set].map((_, i) => (st.crewNames?.[i] ?? '').trim());
+  const slots = CREW_SLOTS[set];
+  const rest = set === '3P' ? (n.some(Boolean) ? [`운항승무원 ${n.filter(Boolean).join(', ')}`] : []) : n.map((x, i) => (x ? `${slots[i]} ${x}` : '')).filter(Boolean);
+  return [pic, ...rest].filter(Boolean).join(', ');
+}
+
+/** 합동 브리핑에 계획 방식(3% Contingency 등) 문장은 넣지 않음 (D-115) — preset·저장된 원고에서도 뺌 */
+export const dropPlan = (items: JbItem[]): JbItem[] => items.map((x) => (x.text.includes('{계획방식}') ? { ...x, text: x.text.replace(/\s*연료 계획은 \{계획방식\}입니다\./g, '') } : x));
 
 export const ITEMS_KEY = 'jointItems';
 export const LAST_KEY = 'jointLast';
@@ -52,7 +75,7 @@ export const GENERIC_ITEMS: JbItem[] = [
     id: 'greet',
     title: '인사 · 비행 개요',
     group: 'a',
-    text: '안녕하십니까, 오늘 {편명} 편 {출발도시}에서 {도착도시}까지 운항할 기장 <기장 이름>입니다. 비행시간은 {비행시간}, 순항고도는 {순항고도}, 출발 {출발시각}, 도착 예정 {도착시각}입니다. 연료 계획은 {계획방식}입니다.',
+    text: '안녕하십니까, 오늘 {편명} 편 {출발도시}에서 {도착도시}까지 운항할 기장 <기장 이름>입니다. 비행시간은 {비행시간}, 순항고도는 {순항고도}, 출발 {출발시각}, 도착 예정 {도착시각}입니다.',
   },
   {
     id: 'security',
@@ -78,6 +101,7 @@ export const GENERIC_ITEMS: JbItem[] = [
 
 /** 예전 기본 틀(D-083 첫 배포·D-085) 문장 — 기기에 저장된 목록이 이것뿐이면(고친 게 없으면) 새 기본 틀/preset을 씀 */
 const OLD_GENERIC_TEXTS = new Set([
+  '안녕하십니까, 오늘 {편명} 편 {출발도시}에서 {도착도시}까지 운항할 기장 <기장 이름>입니다. 비행시간은 {비행시간}, 순항고도는 {순항고도}, 출발 {출발시각}, 도착 예정 {도착시각}입니다. 연료 계획은 {계획방식}입니다.',
   '{편명} {출발}→{도착}, 비행시간 {비행시간}, 순항고도 {순항고도}, 출발 {출발시각}, 도착 예정 {도착시각}. 연료 계획 {계획방식}.',
   `항공보안등급 ${LEVELS}. 음어 <음어>.`,
   '목적지 {도착} 날씨 [양호|불량|확인 중]. {난류}',
@@ -221,7 +245,6 @@ export function safetyText(o: OfpData): string {
   const parts: string[] = [];
   const p = o.header.plan;
   if (o.header.edtoRule || p?.edto) parts.push(`${o.header.edtoRule ?? 'EDTO'} 비행`);
-  if (p?.contPct === 3) parts.push('3% Contingency 운항');
   if (o.mel.length) parts.push(`MEL/CDL ${o.mel.length}건(${o.mel.map((m) => m.itemNo).join(', ')})`);
   const tz = turbulenceZones(o.route).length;
   if (tz) parts.push(`OFP 난류 구간 ${tz}곳`);
@@ -240,30 +263,45 @@ export function turbParts(o: OfpData | null): TurbPart[] {
 /* ---------------- 기상 (Briefing 판정 결과에서) ---------------- */
 
 const condKo = (c: Cond) => `바람 ${fmtWind(c)}, 시정 ${fmtVis(c.visM)}, 운고 ${fmtCeil(c.ceilFt)}${c.wx ? `, ${c.wx}` : ''}`;
-const hm = (ms: number) => z(new Date(ms).toISOString());
 
-/** 공항 한 곳: "RJBB 2140~2340Z 예보 바람 …, 일시적으로 … (TAF 1700Z 발표)". icao=false면 공항 코드 없이 */
-export function airportWx(a: AirportBrief, icao = true): string {
-  const head = icao ? `${a.icao} ` : '';
-  const span = `${hm(a.window.from)}~${hm(a.window.to)}`;
-  if (!a.taf && !a.base) return `${head}${span} 기상 자료 없음(기상 갱신 필요)`;
-  const issued = a.taf?.issueTime ? ` (TAF ${z(a.taf.issueTime)} 발표)` : a.metar ? ` (METAR ${z(a.metar.obsTime)})` : '';
-  const out = a.taf?.outside ? ', TAF 유효기간 밖' : '';
-  return `${head}${span} 예보 ${a.base ? condKo(a.base) : '없음'}${a.taf?.temp ? `, 일시적으로 ${condKo(a.taf.temp)}` : ''}${out}${issued}`;
+/** 이름 + (으)로 — 받침이 없거나 ㄹ이면 "로" */
+export function euro(name: string): string {
+  const c = name.charCodeAt(name.length - 1) - 0xac00;
+  if (c < 0 || c > 11171) return `${name}(으)로`;
+  return `${name}${c % 28 === 0 || c % 28 === 8 ? '로' : '으로'}`;
+}
+/** 공항 한 곳의 그 시각 예보 문장. 예보가 없으면 undefined, METAR뿐이면 관측이라고 말함 */
+export function airportWx(a: AirportBrief): string | undefined {
+  const f = a.taf;
+  if (f?.base && !f.outside) return `예보 ${condKo(f.base)}${f.temp ? `, 일시적으로 ${condKo(f.temp)}` : ''}${f.issueTime ? ` (TAF ${z(f.issueTime)} 발표)` : ''}`;
+  if (a.metar && a.base && !f) return `관측 ${condKo(a.base)} (METAR ${z(a.metar.obsTime)})`;
+  return undefined;
 }
 
-/** {목적지기상}·{교체공항}·{ERA}: 말하기용 문장 */
+/** 공항 묶음: 예보가 있는 곳만 말하고, 없는 곳은 한 문장으로 */
+function wxList(list: AirportBrief[]): string {
+  const name = (a: AirportBrief) => cityKo(a.icao)!;
+  const ok = list.flatMap((a) => {
+    const w = airportWx(a);
+    return w ? [`${name(a)} ${w}`] : [];
+  });
+  const none = list.filter((a) => !airportWx(a)).map(name);
+  return [ok.length ? `${ok.join('. ')}입니다.` : '', none.length ? `${none.join(', ')} 예보는 출발 전에 확인해 알려 드리겠습니다.` : ''].filter(Boolean).join(' ');
+}
+
+/** {목적지기상}·{교체공항}·{ERA}: 말하기용 문장.
+ *  ERA = 계획에 쓰인 공항만(3% ERA · Refile · EDTO · ETP). OFP ERA 목록 전체는 읽지 않음 (D-115) */
 export function wxValues(b: BriefResult | null): Record<string, string | undefined> {
   if (!b) return {};
   const dest = b.airports.find((a) => a.roles.includes('DEST'));
   const altn = b.airports.filter((a) => a.roles.includes('ALTN'));
-  const era = b.airports.filter((a) => a.roles.some((r) => r === '3% ERA' || r === 'EDTO' || r === 'ERA'));
+  const era = b.airports.filter((a) => !a.roles.some((r) => r === 'DEP' || r === 'DEST' || r === 'ALTN') && a.roles.some((r) => r === '3% ERA' || r === 'REFILE' || r === 'EDTO' || r === 'ETP'));
+  const names = (l: AirportBrief[], sep: string) => l.map((a) => cityKo(a.icao)!).join(sep);
+  const dw = dest && airportWx(dest);
   return {
-    목적지기상: dest ? `도착 예정 앞뒤 1시간 ${airportWx(dest, false)}입니다.` : undefined,
-    교체공항: altn.length
-      ? `목적지에 내리지 못하면 ${altn.map((a) => a.icao).join(' 또는 ')}(으)로 회항합니다. ${altn.map((a) => airportWx(a)).join('. ')}입니다.`
-      : 'OFP에 목적지 교체공항이 없습니다.',
-    ERA: era.length ? `항로 교체공항(ERA)은 ${era.map((a) => a.icao).join(', ')}입니다. ${era.map((a) => airportWx(a)).join('. ')}입니다.` : '항로 교체공항(ERA)은 없습니다.',
+    목적지기상: dest ? (dw ? `도착 시간대 ${dw}입니다.` : '도착 시간대 예보는 출발 전에 확인해 알려 드리겠습니다.') : undefined,
+    교체공항: altn.length ? `목적지 교체공항은 ${names(altn, ', ')}이며, 목적지에 내리지 못하면 ${euro(names(altn, ' 또는 '))} 회항합니다. ${wxList(altn)}` : 'OFP에 목적지 교체공항이 없습니다.',
+    ERA: era.length ? `항로 중 회항 공항은 ${names(era, ', ')}입니다. ${wxList(era)}` : '',
   };
 }
 
@@ -277,7 +315,8 @@ export function renderText(item: JbItem, st: JbState, auto: Record<string, strin
         return auto[s.key] ?? `[${s.key}?]`;
       }
       if (s.t === 'choice') return s.opts[st.choice?.[`${item.id}:${s.n}`] ?? 0] ?? '';
-      return st.input?.[`${item.id}:${s.n}`] ?? last[s.label] ?? '';
+      const v = st.input?.[`${item.id}:${s.n}`] ?? last[s.label] ?? '';
+      return s.label === PIC_LABEL ? crewText(v, st) : v;
     })
     .join('')
     .replace(/\s{2,}/g, ' ')

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildDemoOfp } from '../../mock/demoOfp';
-import { safetyText, isOldGeneric, airportWx, wxValues, activeItems, autoValues, GENERIC_ITEMS, parseTemplate, paxText, planText, renderText, turbSentence, type JbItem } from './template';
+import { crewText, dropPlan, euro, safetyText, isOldGeneric, wxValues, activeItems, autoValues, GENERIC_ITEMS, parseTemplate, paxText, planText, renderText, turbSentence, type JbItem } from './template';
 import type { OfpData } from '../ofp/types';
 import { opsPlan } from '../ofp/doc/OfpDocument';
 
@@ -67,10 +67,11 @@ describe('합동 브리핑 원고 틀', () => {
       ({ icao, roles, window: { from: Date.parse('2026-11-19T19:19:00Z'), to: Date.parse('2026-11-19T21:19:00Z'), basis: '' }, base: taf ? c : null, taf: taf ? { base: c, temp: null, basePeriods: [], tempPeriods: [], outside: false, raw: '', issueTime: '2026-11-19T17:00:00Z' } : undefined, runways: {}, closedRwys: [], impacts: [], restrictions: [], night: false, findings: [] }) as never;
     const b = { hasRules: false, airports: [ap('RKSI', ['DEST']), ap('RKSS', ['ALTN']), ap('KSFO', ['3% ERA'], false)], flight: [], findings: [] } as never;
     const v = wxValues(b);
-    expect(v.목적지기상).toMatch(/^도착 예정 앞뒤 1시간 1919Z~2119Z 예보 바람 270\/12kt.*\(TAF 1700Z 발표\)입니다\.$/);
-    expect(v.교체공항).toMatch(/^목적지에 내리지 못하면 RKSS\(으\)로 회항합니다\. RKSS 1919Z~2119Z 예보/);
-    expect(v.ERA).toMatch(/^항로 교체공항\(ERA\)은 KSFO입니다\. KSFO 1919Z~2119Z 기상 자료 없음/);
-    expect(airportWx(ap('RJBB', ['ALTN']), false)).toMatch(/^1919Z~2119Z/);
+    expect(v.목적지기상).toMatch(/^도착 시간대 예보 바람 270\/12kt.*\(TAF 1700Z 발표\)입니다\.$/);
+    expect(v.교체공항).toMatch(/^목적지 교체공항은 김포이며, 목적지에 내리지 못하면 김포로 회항합니다\. 김포 예보/);
+    expect(v.ERA).toBe('항로 중 회항 공항은 샌프란시스코입니다. 샌프란시스코 예보는 출발 전에 확인해 알려 드리겠습니다.');
+    // OFP ERA 목록뿐인 공항은 읽지 않음
+    expect(wxValues({ airports: [ap('RJBB', ['ERA'], false)] } as never).ERA).toBe('');
     expect(wxValues(null)).toEqual({});
   });
 
@@ -87,10 +88,19 @@ describe('합동 브리핑 원고 틀', () => {
     for (const k of ['Cockpit Entry', 'Sterile', '안전 고려사항', 'Seat Belt', 'Turbulence', '비상 절차', '협조', '객실일지', '장비 결함']) expect(b).toContain(k);
   });
 
+  it('편조: 1SET · 3P · 2SET, 빈 칸은 건너뜀 · 계획 방식 문장 빼기 · 조사', () => {
+    expect(crewText('A', {})).toBe('A');
+    expect(crewText('A', { crewNames: ['B'] })).toBe('A, 부기장 B');
+    expect(crewText('A', { crew: '3P', crewNames: ['B', 'C', 'X'] })).toBe('A, 운항승무원 B, C');
+    expect(crewText('A', { crew: '2SET', crewNames: ['B', 'C', 'D'] })).toBe('A, 부기장 B, 기장 C, 부기장 D');
+    expect(dropPlan([{ id: 'g', title: '', group: 'a', text: '도착입니다. 연료 계획은 {계획방식}입니다.' }])[0].text).toBe('도착입니다.');
+    expect([euro('인천'), euro('온타리오'), euro('서울'), euro('KXYZ')]).toEqual(['인천으로', '온타리오로', '서울로', 'KXYZ(으)로']);
+  });
+
   it('안전 고려사항 요약', () => {
     const base = buildDemoOfp();
     const o = { ...base, header: { ...base.header, plan: { contPct: 3 }, edtoRule: 'EDTO 180' }, mel: [] } as OfpData;
-    expect(safetyText(o)).toMatch(/^EDTO 180 비행, 3% Contingency 운항/);
+    expect(safetyText(o)).toMatch(/^EDTO 180 비행/);
     const none = { ...base, header: { ...base.header, plan: undefined, edtoRule: undefined }, mel: [], route: [] } as unknown as OfpData;
     expect(safetyText(none)).toBe('OFP상 특별한 사항 없음');
   });

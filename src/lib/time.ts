@@ -29,6 +29,20 @@ export function formatDayZ(iso: string | null | undefined): string {
   return `${String(d.getUTCDate()).padStart(2, '0')} ${formatZ(iso)}`;
 }
 
+/** 시각 칸: "400" → "0400" (3자리면 앞에 0). 그 밖은 그대로 */
+export const padHhmm = (s: string) => (/^\d{3}$/.test(s.trim()) && Number(s.trim().slice(1)) < 60 ? `0${s.trim()}` : s);
+
+/** HHMM(Z) → 기준 시각에 가장 가까운 날의 ISO. 잘못된 시각이면 undefined */
+export function hhmmToIso(s: string, ref: number): string | undefined {
+  const m = /^(\d{2})(\d{2})$/.exec(padHhmm(s).trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return undefined;
+  const d = new Date(ref);
+  let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), Number(m[1]), Number(m[2]));
+  if (t - ref > 12 * 3_600_000) t -= 86_400_000;
+  if (ref - t > 12 * 3_600_000) t += 86_400_000;
+  return new Date(t).toISOString();
+}
+
 export function isOnline(): boolean {
   return typeof navigator === 'undefined' || navigator.onLine !== false;
 }

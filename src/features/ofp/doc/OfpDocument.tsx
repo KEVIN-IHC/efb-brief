@@ -1,8 +1,8 @@
 // Lido식 OFP 요약 문서: FLIGHT(+ALTERNATES) → FUEL → WEIGHTS → RVSM → SYSTEMS PRE-FLIGHT → FMS → EDTO/ETP → MEL/CDL → NOTES
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { fmtFl, fmtHm, fmtKg, fmtSigned } from '../../../lib/format';
 import { formatLatLon } from '../../../lib/geo';
-import { formatDayZ, formatZ } from '../../../lib/time';
+import { formatDayZ, formatZ, padHhmm } from '../../../lib/time';
 import { airportUtcMin, localText } from '../../../lib/tz';
 import { etpMargin, fuelMargin, limitMargin } from '../margins';
 import { agtowCalc } from '../agtow';
@@ -15,7 +15,7 @@ import { Dlt, FmsCell, FmsStrip, FmsInput, showHm, showKilo, RvsmBlock, SystemsB
 import { fmsKey, ofpRefs, parseHm, parseKilo, type FmsEntry } from '../../checks/checks';
 import { putKey, useDraft, useKey } from '../../ops/store';
 import { flightIdFor, useActiveFlight } from '../../flight/activeFlight';
-import { kbProps, useAppKeyboard } from '../../../app/AppKeyboard';
+import { kbProps, useAppKeyboard, useKbActive } from '../../../app/AppKeyboard';
 import { depShift, eraTimes } from '../eraTimes';
 import { focusTurbZone } from '../turbulence';
 import { useWtb } from '../../wtb/store';
@@ -104,7 +104,20 @@ export function FlightBlock({ o, onLine, fms }: { o: OfpData; onLine?: (n: numbe
   const sp = h.speedPlan;
   const altn = o.alternates.filter((a) => a.role.startsWith('DEST')).map((a) => a.icao);
   return (
-    <DocSection title="Flight" meta={[h.planNo && `PLAN ${h.planNo}`, h.computedAt && `COMPUTED ${h.computedAt}`].filter(Boolean).join(' · ')} className="span-all">
+    <DocSection title="Flight" meta={
+        <span className="flt-meta">
+          {h.planNo && (
+            <span>
+              PLAN <b>{h.planNo}</b>
+            </span>
+          )}
+          {h.computedAt && (
+            <span>
+              COMPUTED <b>{h.computedAt}</b>
+            </span>
+          )}
+        </span>
+      } className="span-all">
       <div className={fms ? 'flt-top' : undefined}>
       <div className="flt-hero">
         <div className="flt-no mono">{h.flightNo}</div>
@@ -113,9 +126,11 @@ export function FlightBlock({ o, onLine, fms }: { o: OfpData; onLine?: (n: numbe
           {altn.length > 0 && <span className="flt-altn"> ALTN {altn.join(' ')}</span>}
         </div>
         <div className="flt-sub mono">
-          {dayMon(h.std)} · {h.acType} {h.reg}
-          {h.engine && ` · ${h.engine}`}
-          {h.selcal && ` · SELCAL ${h.selcal}`}
+          {[dayMon(h.std), `${h.acType} ${h.reg}`, h.engine, h.selcal && `SELCAL ${h.selcal.replace('-', '\u2011')}`].filter(Boolean).map((x) => (
+            <span key={x} className="flt-it">
+              {x}
+            </span>
+          ))}
         </div>
         {(h.plan?.contPct || h.plan?.refile?.length || h.edtoRule || h.plan?.edto) && (
           <div className="flt-plan">
@@ -126,7 +141,11 @@ export function FlightBlock({ o, onLine, fms }: { o: OfpData; onLine?: (n: numbe
         )}
         {sp && (
           <div className="flt-sub mono">
-            {[sp.clb && `CLB ${sp.clb}`, sp.crz && `CRZ CI${sp.crz}`, sp.dsc && `DSC ${sp.dsc}`].filter(Boolean).join(' · ')}
+            {[sp.clb && `CLB ${sp.clb}`, sp.crz && `CRZ CI${sp.crz}`, sp.dsc && `DSC ${sp.dsc}`].filter(Boolean).map((x) => (
+              <span key={x as string} className="flt-it">
+                {x}
+              </span>
+            ))}
           </div>
         )}
       </div>
@@ -436,10 +455,10 @@ function AlternatesTable({ o }: { o: OfpData }) {
 /** Driftdown W 글자 (OFP 범례) */
 const W_TEXT: Record<string, string> = { M: 'MSA', D: 'FUEL DUMP', F: 'DIVERT FUEL', S: 'SPIRAL', ' ': '' };
 
-export function EtpBlock({ o }: { o: OfpData }) {
+export function EtpBlock({ o, className }: { o: OfpData; className?: string }) {
   if (!o.etps.length && !o.edtoAirports.length) return null;
   return (
-    <DocSection title="EDTO · ETP" meta={o.header.edtoRule ?? (o.edtoAirports.length ? `RALT ${o.edtoAirports.join(' ')}` : '')}>
+    <DocSection title="EDTO · ETP" className={className} meta={o.header.edtoRule ?? (o.edtoAirports.length ? `RALT ${o.edtoAirports.join(' ')}` : '')}>
       <div className="etp-list">
         {o.etps.map((e) => {
           const m = etpMargin(e, o.unit);
@@ -485,6 +504,8 @@ function EraTimes({ o }: { o: OfpData }) {
   const key = `eraDep:${flightId}`;
   const dep = useKey<string>(key, '');
   const appKb = useAppKeyboard();
+  const depRef = useRef<HTMLInputElement>(null);
+  const kbEl = useKbActive();
   const shift = depShift(o, dep);
   const rows = eraTimes(o, shift);
   if (!rows.length) return null;
@@ -502,8 +523,10 @@ function EraTimes({ o }: { o: OfpData }) {
             style={{ width: '6ch' }}
             placeholder="HHMM"
             aria-label="실제 출발 시각 Z"
-            value={dep}
+            ref={depRef}
+            value={kbEl && kbEl === depRef.current ? dep : padHhmm(dep)}
             onChange={(e) => set(e.target.value)}
+            onBlur={() => dep !== padHhmm(dep) && set(padHhmm(dep))}
             {...kbProps(appKb, { label: '실제 출발 Z', set, raw: () => dep, step: { kind: 'hm', clock: true } }, 'numeric')}
           />
           <span className="mono small">{dep && sh ? `${sh > 0 ? '+' : '−'}${fmtHm(Math.abs(sh))}` : dep ? '±0' : ''}</span>
@@ -543,7 +566,7 @@ function EraTimes({ o }: { o: OfpData }) {
         {rows[0].src === 'OFP EDTO'
           ? 'OFP "SUITABLE FROM ~ TO" 값을 예상 착륙 시간대로 씀.'
           : 'OFP에 EEP·EXP와 고속·1엔진 회항 시간 구분이 없어 ETP와 OFP 회항 시간 하나로 계산 — 첫·마지막 공항은 한 시각으로 나옴.'}{' '}
-        {dep ? `실제 출발 ${dep}Z 기준으로 옮김.` : 'STD 기준. 실제 출발 시각을 넣으면 옮겨 계산.'} 이 시간대는 Briefing·NOTAM에도 씀(STD 기준).
+        {dep ? `실제 출발 ${padHhmm(dep)}Z 기준으로 옮김.` : 'STD 기준. 실제 출발 시각을 넣으면 옮겨 계산.'} 이 시간대는 Briefing·NOTAM에도 씀(STD 기준).
       </p>
     </div>
   );

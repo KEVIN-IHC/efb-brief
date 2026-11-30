@@ -3,6 +3,7 @@ import { formatAgo, formatZ } from '../lib/time';
 import { useSync } from '../sync/syncManager';
 import { useActiveFlight } from '../features/flight/activeFlight';
 import { toggleDayNight, useTheme } from './theme';
+import { OfpPickButton } from '../features/ofp/OfpPick';
 import { OfpOpenButton } from '../features/ofp/OfpOpenButton';
 import { prepareFlight, refreshAllWx, useWxActions } from '../features/weather/actions';
 
@@ -54,6 +55,7 @@ export function StatusBar() {
         {syncing && <span className="spin" aria-label="syncing" />}
       </span>
       <OfpOpenButton variant={isDemo ? 'primary' : 'plain'} showStatus={false} compact />
+      <OfpPickButton />
       <button className="btn btn-icon top-btn" disabled={!online || refreshing} onClick={() => void refreshAllWx()} aria-label="기상 갱신" title={online ? '기상 전부 지금 받기 (METAR·TAF·SIGMET·바람·우주기상·PIREP)' : '오프라인'}>
         <span className={refreshing ? 'spin-icon' : ''}>{RefreshIcon}</span>
         <span className="top-label">기상</span>

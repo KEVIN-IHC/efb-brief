@@ -211,6 +211,8 @@ export interface OpsCard {
   refs: RuleRef[];
   /** 누르면 사건 기록에 시각과 함께 남는 버튼 */
   events?: string[];
+  /** 단계별 사건 버튼 + 근거 (있으면 events 대신 씀) */
+  eventGroups?: { title: string; events: string[]; ref?: RuleRef }[];
   /** 메모리에만 두는 정보 양식 (예: 도착 의료 지원 요청) — 개인정보라 저장·동기화 안 함 */
   form?: { title: string; ref?: RuleRef; fields: string[] };
   timer?: OpsTimerDef;

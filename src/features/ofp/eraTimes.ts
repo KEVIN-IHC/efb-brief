@@ -8,6 +8,7 @@
 //   - EEP·EXP는 OFP에 없어 ETP로 대신함. 회항 시간은 OFP ETP 자료의 시간 하나뿐 → 고속·저속 구분 없이 같은 값(그래서 범위가 좁게 나올 수 있음)
 //   - OFP에 EDTO 시간창(쌍발기 EDTO 표)이 있으면 그 값을 먼저 씀 (OFP가 EEP·EXP·회항 속도를 반영해 계산한 값)
 //   - 실제 출발 시각을 넣으면 (실제 − STD)만큼 모두 옮김
+import { padHhmm } from '../../lib/time';
 import type { OfpData } from './types';
 
 const H = 3_600_000;
@@ -39,7 +40,7 @@ export function hhmmzToMs(hhmmz: string, ref: number): number {
 
 /** 실제 출발 HHMM(Z) → STD와의 차이(ms). STD 앞뒤 12시간 안에서 가장 가까운 날짜로 */
 export function depShift(o: OfpData, actualHHMM: string | undefined): number {
-  const m = /^(\d{2})(\d{2})$/.exec((actualHHMM ?? '').trim());
+  const m = /^(\d{2})(\d{2})$/.exec(padHhmm((actualHHMM ?? '').trim()));
   if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return 0;
   const std = Date.parse(o.header.std);
   const d = new Date(std);

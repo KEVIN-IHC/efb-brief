@@ -894,3 +894,19 @@
   5. 난류: 큰 SR 숫자·비행 중 위치 막대, 설명 글 2개 삭제. 임계값이 임시라는 표시는 제목 줄 "임시 기준"으로 남김. 난류 아래에 MEL을 쌓음
   6. Dispatch notes: OFP 묶음 제목·줄 그대로 + 종류 이름표(앱이 낱말로 고름). 파서 `aviator-1.12`
 - **영향** `ofp/doc/{OfpDocument,Fms,Turbulence}.tsx`, `ofp/parser/{aviator,index}.ts`, `ofp/types.ts`, `lib/tz.ts`(새), `app/styles.css`
+
+### D-115 아이패드 요청 24개 (화면 정리 · ATC 기록 · 편조 · 상황 카드 단계 버튼)
+- **날짜** 2026-11-30 (사용자: 아이패드 사진 11장 + 24개 항목)
+- **결정**
+  1. Dashboard 탭 숨김(첫 화면 = OFP, 아이폰 첫 줄에 Briefing). 코드는 남김. **대시보드에만 있던 Alerts 카드는 지금 보이는 곳이 없음**
+  2. FLIGHT: 왼쪽 글을 FMS와 같은 상자로(위·아래·왼쪽 맞춤), 항목 단위로만 줄바꿈(SELCAL 안 잘림), PLAN·COMPUTED 크게. FMS = GATE·LAT·LON / MAX·OPT·EO / DIST
+  3. 시각 칸 3자리 = 앞에 0 (400 → 0400). RVSM·SYSTEMS 아래 설명 글 삭제
+  4. 약어 버튼은 NOTAM 탭과 Briefing NOTAM 단계에만. Briefing에 "EDTO · ETP" 단계(출발과 항로 사이)
+  5. "판정 HHMM–HHMM" 글 삭제(계산은 그대로), "담당 구간" → **ERA COVERAGE** (각 ERA가 EDTO coverage를 주는 구간이라는 업계 설명에 맞춤)
+  6. FIR 통신 = 항목 표 + 메모 줄, Jeppesen 원문은 접기·문장마다 한 줄(글자는 그대로)
+  7. 합동 브리핑: 편조 1SET·3P(첫 칸 PIC)·2SET. 계획 방식 문장·3% 문구 뺌(preset·저장된 원고 포함). 교체·ERA = 도시 이름, 계획에 쓰인 공항만(3% ERA·Refile·EDTO·ETP), 예보 없는 곳은 한 문장
+  8. 상황 카드 `eventGroups`: 단계별 버튼 + FOM·FCRM 근거, 누른 시각·횟수 표시. 카드 6개 추가(MAYDAY·버드 스트라이크·난류/낙뢰·TCAS RA·화산재·레이저). 내용은 회사 기준 파일(비공개)에만
+  9. ATC · Memo: 종류를 누르면 그 시각으로 줄, 시각·값·메모를 고칠 수 있음. 순항 기록과 달리 기기 안에만(동기화 안 함)
+  10. 저장된 OFP 고르기 버튼(OFP 열기 옆)
+- **보류(시안)** 8 플랜+버티컬 · 15 기상차트 · 19 정상절차 — `private/design/2026-11-30-mockup-8-15-19.html`
+- **영향** `fir/FirCommView.tsx`(새), `inflight/AtcLog.tsx`(새), `ofp/OfpPick.tsx`(새), `app/*`, `ofp/doc/*`, `brief/*`, `notam/*`, `joint/*`, `ops/OpsPage.tsx`, `hourly/HourlyCheck.tsx`, `lib/{time,tz}.ts`

@@ -34,6 +34,7 @@ describe('ERA 예상 사용 시간 (FOM ETP Data, D-094)', () => {
     const o = base({});
     expect(depShift(o, '0230') / 60000).toBe(30);
     expect(depShift(o, '0140') / 60000).toBe(-20);
+    expect(depShift(o, '230') / 60000).toBe(30); // 앞의 0 생략
     expect(depShift(o, '')).toBe(0);
     expect(z(eraTimes(o, depShift(o, '0230'))[0].earliest)).toBe('09:30');
   });

@@ -10,6 +10,11 @@ import { useBrief } from '../brief/useBrief';
 import { putKey, useDraft, useKey } from '../ops/store';
 import {
   activeItems,
+  CREW_SLOTS,
+  crewText,
+  dropPlan,
+  PIC_LABEL,
+  type CrewSet,
   AUTO_KEYS,
   autoValues,
   GENERIC_ITEMS,
@@ -43,7 +48,7 @@ export function JointBrief({ flightId, o, rules }: { flightId: string; o: OfpDat
   // 예전 기본 틀을 그대로 저장한 것이면(고친 문장 없음) 무시 → 새 기본 틀·회사 preset
   const saved = saved0 && !isOldGeneric(saved0) ? saved0 : null;
   const preset = rules?.jointBrief?.items;
-  const items = saved ?? preset ?? GENERIC_ITEMS;
+  const items = dropPlan(saved ?? preset ?? GENERIC_ITEMS);
   // 고친 목록을 쓰는 중인데 기준(preset·기본 틀)에 새로 생긴 문단 — 눌러서 넣기
   const missing = saved ? (preset ?? GENERIC_ITEMS).filter((p) => !saved.some((x) => x.id === p.id)) : [];
   const [st, set] = useDraft<JbState>(stateKey(flightId), {});
@@ -220,7 +225,8 @@ function Script({ it, ctx }: { it: JbItem; ctx: Ctx }) {
             </button>
           );
         }
-        const v = st.input?.[cKey(it, s.n)] ?? last[s.label] ?? '';
+        const raw = st.input?.[cKey(it, s.n)] ?? last[s.label] ?? '';
+        const v = raw && s.label === PIC_LABEL ? crewText(raw, st) : raw;
         return v ? (
           <span key={i} className="jb-fill">
             {v}
@@ -288,7 +294,7 @@ function ItemRow({
     if (s.t === 'text') return [];
     const prev = segs[i - 1];
     const tail = prev?.t === 'text' ? prev.v.split(/[.,!?。]\s*/).pop()!.trim() : '';
-    const label = s.t === 'auto' ? (s.key === '난류' ? '' : s.key) : tail.length > 24 ? `…${tail.slice(-24)}` : tail;
+    const label = s.t === 'auto' ? (s.key === '난류' ? '' : s.key) : s.t === 'input' && s.label === PIC_LABEL ? '' : tail.length > 24 ? `…${tail.slice(-24)}` : tail;
     return [{ s, label }];
   });
   return (
@@ -376,7 +382,7 @@ function Live({ s, it, ctx }: { s: Seg; it: JbItem; ctx: Ctx }) {
     );
   }
   const k = cKey(it, s.n);
-  return (
+  const field = (
     <input
       className="input jb-in"
       placeholder={s.label}
@@ -385,6 +391,40 @@ function Live({ s, it, ctx }: { s: Seg; it: JbItem; ctx: Ctx }) {
       onChange={(e) => set({ input: { ...st.input, [k]: e.target.value } })}
       onBlur={(e) => e.target.value.trim() && void putKey(LAST_KEY, { ...last, [s.label]: e.target.value.trim() })}
     />
+  );
+  if (s.label !== PIC_LABEL) return field;
+  const crew = st.crew ?? '1SET';
+  return (
+    <div className="jb-crew">
+      <div className="segmented" role="radiogroup" aria-label="편조">
+        {(['1SET', '3P', '2SET'] as CrewSet[]).map((c) => (
+          <button key={c} type="button" role="radio" aria-checked={crew === c} className={crew === c ? 'on' : ''} onClick={() => set({ crew: c })}>
+            {c === '1SET' ? '1 SET' : c === '2SET' ? '2 SET' : '3P'}
+          </button>
+        ))}
+      </div>
+      <div className="jb-crew-n">
+        <label>
+          <span>PIC</span>
+          {field}
+        </label>
+        {CREW_SLOTS[crew].map((l, i) => (
+          <label key={`${crew}${i}`}>
+            <span>{l}</span>
+            <input
+              className="input jb-in"
+              aria-label={`${l} 이름 ${i + 2}`}
+              value={st.crewNames?.[i] ?? ''}
+              onChange={(e) => {
+                const n = [0, 1, 2].map((x) => st.crewNames?.[x] ?? '');
+                n[i] = e.target.value;
+                set({ crewNames: n });
+              }}
+            />
+          </label>
+        ))}
+      </div>
+    </div>
   );
 }
 

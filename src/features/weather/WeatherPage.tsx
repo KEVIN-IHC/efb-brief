@@ -46,7 +46,7 @@ function MetarBlock({ m, now }: { m: Metar; now: number }) {
           <b className="mono">{ceil != null ? `${ceil} ft` : '없음'}</b>
         </li>
         <li>
-          <span>기온/이슬점</span>
+          <span>기온 / 이슬점</span>
           <b className="mono">
             {m.temp ?? '—'}/{m.dewp ?? '—'}°C
           </b>

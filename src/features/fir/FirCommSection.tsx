@@ -1,12 +1,12 @@
 // FIR · 통신 (D-055): OFP FIR 통과 순서·진입 시각 + 개인 통신표. Briefing(전체)·Inflight(지금·다음) 공용
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { airacAge, airacOf } from '../../lib/airac';
 import { formatZ } from '../../lib/time';
 import type { WptCheck } from '../inflight/deviation';
 import { DocSection } from '../ofp/doc/ui';
 import { jumpToOfpSource } from '../ofp/sourceJump';
 import type { OfpData } from '../ofp/types';
 import { exportFirComm, FIR_COMM_FIELDS, mergeFirComm, parseFirCommImport, putFirComm, useFirComm, type FirComm } from './commTable';
+import { FirCommView } from './FirCommView';
 import { firSequence, firTimeline, type FirStatus } from './sequence';
 
 interface Props {
@@ -88,19 +88,7 @@ export function FirCommSection({ o, checks, timeDevMin, now, compact }: Props) {
                 )}
               </div>
               {c ? (
-                <dl className="fir-comm">
-                  {FIR_COMM_FIELDS.filter((f) => c[f.key] && f.key !== 'source').map((f) => (
-                    <div key={f.key} className={f.key === 'note' ? 'wide' : ''}>
-                      <dt>{f.label}</dt>
-                      <dd className={f.key === 'note' ? '' : 'mono'}>{c[f.key]}</dd>
-                    </div>
-                  ))}
-                  <div className="wide fir-src small muted">
-                    {c.source ? `출처: ${c.source}` : '출처 없음'}
-                    {c.updatedAt ? ` · 입력 ${c.updatedAt.slice(0, 10)} (AIRAC ${airacOf(c.updatedAt).id})` : ''}
-                  </div>
-                  {(airacAge(c.updatedAt, now) ?? 0) > 0 && <div className="wide small c-caution">입력 후 AIRAC {airacAge(c.updatedAt, now)}주기 지남 (현재 {airacOf(now).id}) — 최신 AIP로 다시 확인</div>}
-                </dl>
+                <FirCommView c={c} now={now} />
               ) : (
                 <div className="small muted">통신표 없음 — 편집으로 입력</div>
               )}

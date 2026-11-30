@@ -5,7 +5,6 @@ import { OfpImportLine } from '../features/ofp/OfpOpenButton';
 import { Disclaimer } from './Disclaimer';
 import { InstallBanner } from './InstallBanner';
 import { MORE_ICON, TABS, isTabId, type TabId } from './tabs';
-import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { BriefPage } from '../features/brief/BriefPage';
 import { OpsPage } from '../features/ops/OpsPage';
 import { InflightPage } from '../features/inflight/InflightPage';
@@ -26,7 +25,7 @@ import { loadActiveFlight, useActiveFlight } from '../features/flight/activeFlig
 
 const readHash = (): TabId => {
   const h = location.hash.replace('#', '');
-  return isTabId(h) ? h : 'dashboard';
+  return isTabId(h) ? h : 'ofp';
 };
 
 /**
@@ -102,7 +101,6 @@ export function App() {
               ← {TABS.find((t) => `#${t.id}` === back.hash)?.label ?? '이전 화면'}(으)로 돌아가기
             </button>
           )}
-          {tab === 'dashboard' && <DashboardPage />}
           {tab === 'brief' && <BriefPage />}
           {tab === 'ops' && <OpsPage />}
           {tab === 'ofp' && <OfpPage />}
@@ -150,7 +148,7 @@ export function App() {
         </div>
       )}
 
-      {(tab === 'notam' || tab === 'brief') && <AbbrDock lift={tab === 'brief'} />}
+      {tab === 'notam' && <AbbrDock />}
       <FirPopup />
       <ManualPopup />
       <TurbPopup />

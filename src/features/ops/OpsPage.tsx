@@ -2,7 +2,7 @@
 // 절차는 기기에 가져온 매뉴얼 원문을 그대로 보여줄 뿐 해석하지 않는다. 카드 목록·절 코드는 회사 기준 파일(ops)에서
 import { useEffect, useMemo, useState } from 'react';
 import { fmtHm } from '../../lib/format';
-import { formatDayZ, formatZ } from '../../lib/time';
+import { formatDayZ, formatZ, hhmmToIso } from '../../lib/time';
 import { useNow } from '../../lib/useNow';
 import { BasisRow } from '../alerts/AlertsCard';
 import { manualBasis } from '../brief/assess';
@@ -177,7 +177,7 @@ export function OpsPage() {
                     </button>
                   ))}
                 </div>
-                {list.some((c) => c.id === openCard) && <CardBody c={list.find((c) => c.id === openCard)!} refs={data.refs} flightId={flight.flightId} now={now} />}
+                {list.some((c) => c.id === openCard) && <CardBody c={list.find((c) => c.id === openCard)!} refs={data.refs} flightId={flight.flightId} now={now} done={events} />}
               </div>
             );
           })
@@ -192,7 +192,8 @@ export function OpsPage() {
   );
 }
 
-function CardBody({ c, refs, flightId, now }: { c: OpsCard; refs: Refs; flightId: string; now: number }) {
+function CardBody({ c, refs, flightId, now, done }: { c: OpsCard; refs: Refs; flightId: string; now: number; /** 이 비행에 남긴 사건 (누른 시각 표시) */ done: OpsEvent[] }) {
+  const groups = c.eventGroups ?? (c.events?.length ? [{ title: '사건 기록', events: c.events, ref: undefined }] : []);
   const [form, setForm] = useState<Record<string, string>>({});
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -212,18 +213,26 @@ function CardBody({ c, refs, flightId, now }: { c: OpsCard; refs: Refs; flightId
   return (
     <div className="ops-card">
       <h4 className="ops-title">{c.title}</h4>
-      {c.events?.length ? (
-        <>
-          <div className="label">사건 기록 (누르면 지금 시각으로)</div>
-          <div className="ops-chips">
-            {c.events.map((e) => (
-              <button key={e} className="btn small" disabled={busy === e} onClick={() => void record(e)}>
-                ⏱ {e}
-              </button>
-            ))}
+      {groups.map((g) => (
+        <div key={g.title} className="ops-evg">
+          <div className="ops-evg-h">
+            <b>{g.title}</b>
+            {g.ref && <BasisRow b={manualBasis(refs, g.ref)} />}
           </div>
-        </>
-      ) : null}
+          <div className="ops-evs">
+            {g.events.map((e) => {
+              const hit = done.filter((x) => x.label === `${c.title}: ${e}`);
+              const at = hit[hit.length - 1]?.at;
+              return (
+                <button key={e} type="button" className={`ops-ev ${at ? 'on' : ''}`} disabled={busy === e} onClick={() => void record(e)}>
+                  <span>{e}</span>
+                  <span className="mono">{at ? `${hit.length > 1 ? `×${hit.length} ` : ''}${formatZ(at)}` : '⏱'}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
 
       {c.timer && (
         <div className="ops-timer">
@@ -348,14 +357,7 @@ function EventLog({ flightId, events, o, dev }: { flightId: string; events: OpsE
   const [label, setLabel] = useState('');
   const [hhmm, setHhmm] = useState('');
   const [busy, setBusy] = useState(false);
-  const atIso = (() => {
-    if (!/^\d{4}$/.test(hhmm)) return undefined;
-    const d = new Date();
-    let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), +hhmm.slice(0, 2), +hhmm.slice(2));
-    if (+hhmm.slice(0, 2) > 23 || +hhmm.slice(2) > 59) return undefined;
-    if (t - d.getTime() > 12 * 3_600_000) t -= 86_400_000;
-    return new Date(t).toISOString();
-  })();
+  const atIso = hhmm ? hhmmToIso(hhmm, Date.now()) : undefined;
   const add = async () => {
     if (!label.trim()) return;
     setBusy(true);

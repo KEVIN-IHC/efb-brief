@@ -1,5 +1,6 @@
 // Inflight: 진행 중 타이머 · Hourly check · 점검 알림 · FIR 통신 · 메모. 모두 오프라인 저장 → 자동 동기화
 // (지점 통과 기록·연료 plan vs actual·Waypoint log는 사용자 요청으로 뺌 — 예전 기록은 DB에 남음)
+import { AtcLog } from './AtcLog';
 import { HourlyCheck } from '../hourly/HourlyCheck';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { OutboxItem } from '../../db/schema';
@@ -57,6 +58,8 @@ export function InflightPage() {
       <ActiveTimers />
 
       <HourlyCheck flightId={flight.flightId} o={o ?? null} />
+
+      <AtcLog flightId={flight.flightId} />
 
       {rem.length > 0 && (
         <DocSection title="Checks due" className="span-all">

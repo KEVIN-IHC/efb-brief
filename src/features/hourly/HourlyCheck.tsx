@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { kbProps, moveField, useAppKeyboard, useKbActive } from '../../app/AppKeyboard';
 import { fmtSigned } from '../../lib/format';
-import { formatZ } from '../../lib/time';
+import { formatZ, padHhmm } from '../../lib/time';
 import { useNow } from '../../lib/useNow';
 import { uuid } from '../../lib/uuid';
 import { fmsKey, parseKilo, parseOil, type FmsEntry } from '../checks/checks';
@@ -71,7 +71,7 @@ function Field({ v, set, title, ph, w, dec, step }: { v: string; set: (v: string
   return (
     <input
       className="hc-in mono kb-in"
-      style={{ width: `${w}ch` }}
+      style={{ flexGrow: w }}
       autoComplete="off"
       enterKeyHint="next"
       placeholder={ph}
@@ -160,7 +160,7 @@ export function HourlyCheck({ flightId, o }: { flightId: string; o: OfpData | nu
     setEditId(null);
   };
   const save = () => {
-    const vals = normEntry({ ...e, time: timeShown.trim() || nowHHMM() });
+    const vals = normEntry({ ...e, time: padHhmm(timeShown.trim()) || nowHHMM() });
     if (editing) {
       void putKey(recsKey(flightId), recs.map((r) => (r.id === editing.id ? { ...r, ...EMPTY, ...vals, id: r.id, savedAt: r.savedAt } : r)));
     } else {
@@ -207,11 +207,11 @@ export function HourlyCheck({ flightId, o }: { flightId: string; o: OfpData | nu
       <div className={`hc-form ${editing ? 'editing' : ''}`}>
         {editing && <div className="hc-editing">{editing.time}Z 기록 수정 중</div>}
         <div className="hc-strip">
-          <div className="hc-g">
-            <span className="cell-k">TIME Z</span>
+          <div className="hc-g g-time">
+            <span className="fms-tl">TIME Z</span>
             <div className="hc-ins">{f('time', 'TIME Z', 'HHMM', 5)}</div>
           </div>
-          <div className="hc-g">
+          <div className="hc-g g-5">
             <Ref to={refs && (refs.alt ?? null)} label="ALT C / S / F · FT" src="FOM 10.4.1.3" />
             <div className="hc-ins">
               {f('altC', 'ALT CAPT FT', 'CAPT', 6)}
@@ -221,7 +221,7 @@ export function HourlyCheck({ flightId, o }: { flightId: string; o: OfpData | nu
               {f('altF', 'ALT F/O FT', 'F/O', 6)}
             </div>
           </div>
-          <div className="hc-g">
+          <div className="hc-g g-5">
             <Ref to={refs && (refs.oil ?? null)} label="OIL 1 / 2 / 3 / 4 · QT" src="FCOM SOP-150" />
             <div className="hc-ins">
               {f('oil1', 'OIL ENG 1 QT', '1', 4.5)}
@@ -233,7 +233,7 @@ export function HourlyCheck({ flightId, o }: { flightId: string; o: OfpData | nu
               {f('oil4', 'OIL ENG 4 QT', '4', 4.5)}
             </div>
           </div>
-          <div className="hc-g">
+          <div className="hc-g g-4">
             <Ref to={refs && (refs.press ?? null)} label="ΔP PSI / CAB ALT FT" src="LIM-AIR" />
             <div className="hc-ins">
               {f('dp', 'ΔP PSI', 'PSI', 4)}
@@ -241,7 +241,7 @@ export function HourlyCheck({ flightId, o }: { flightId: string; o: OfpData | nu
               {f('cab', 'CAB ALT FT', 'FT', 5.5)}
             </div>
           </div>
-          <div className="hc-g">
+          <div className="hc-g g-4">
             <Ref to={refs && (refs.oxy ?? null)} label="OXY CKPT / CABIN · PSI" src="LIM-OXY" />
             <div className="hc-ins">
               {f('oxyC', 'OXY CKPT PSI', 'CKPT', 5)}
@@ -249,7 +249,7 @@ export function HourlyCheck({ flightId, o }: { flightId: string; o: OfpData | nu
               {f('oxyCab', 'OXY CABIN PSI', 'CABIN', 5)}
             </div>
           </div>
-          <div className="hc-g">
+          <div className="hc-g g-4">
             <Ref to={refs && (refs.fuel ?? null)} label="FU + FOB (×100)" src="FCOM SOP-150" />
             <div className="hc-ins">
               {f('fu', 'FU', 'FU', 5)}
@@ -369,7 +369,7 @@ export function HourlyCheck({ flightId, o }: { flightId: string; o: OfpData | nu
                       {(a.pfd || a.isis) && (
                         <div className="wpt-sub">
                           {a.pfd && `F/O ${sgn(a.pfd.d)}`}
-                          {a.pfd && a.isis && ' · '}
+                          {a.pfd && a.isis && <br />}
                           {a.isis && `STBY ${sgn(a.isis.d)}`}
                         </div>
                       )}
@@ -430,9 +430,7 @@ export function HourlyCheck({ flightId, o }: { flightId: string; o: OfpData | nu
           손글씨 줄로 복사
         </button>
       )}
-      <p className="small muted">
-        표의 줄을 누르면 위 칸에서 고칠 수 있습니다(고치는 줄은 색 표시). 작은 글 = 고도계 차이 · 오일 사용 · RAMP 대비. 시각은 지금 시각이 자동으로 들어가고 고칠 수 있습니다. 연료는 100 단위(2445 = 244,500). 고도계 ✓/⚠ = FL300 이상 FCOM 표(PFD 150 · ISIS 320), 아래는 FOM 순항 200 · 200 초과 = Loss of Redundancy. FUEL vs RAMP = FU+FOB − 출발 연료(FMS FOB 칸 → 없으면 OFP RAMP OUT), 마이너스면 누유 의심(주황). OIL 사용 = 출발 전 SYSTEMS 오일 칸(없으면 첫 기록) 대비. 오일·여압·산소는 숫자만(판정 안 함). 기기 안에만 저장.
-      </p>
+      <p className="small muted">줄을 누르면 고치기 · 연료 ×100 · 기기 안에만 저장</p>
     </DocSection>
   );
 }

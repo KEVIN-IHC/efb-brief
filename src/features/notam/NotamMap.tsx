@@ -75,7 +75,7 @@ export function NotamMap({ o, icao, wins }: { o: OfpData; icao: string; wins: Wi
             </small>
           </span>
         ))}
-        {!hasSeg && <span className="muted">이 공항은 항로 담당 구간 없음 (비행 전체 · 앱 기준)</span>}
+        {!hasSeg && <span className="muted">이 공항은 ERA COVERAGE 없음 (비행 전체 · 앱 기준)</span>}
       </div>
       {svg}
       {!aps && <p className="small muted ntm-map-note">공항 좌표를 불러오는 중…</p>}
@@ -267,7 +267,7 @@ function drawMap({ W, R, icao, wins, o, land, aps }: { W: number; R: Pt[]; icao:
     );
   }
   return (
-    <svg className="ntm-map-svg" viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${icao} 담당 구간 지도`}>
+    <svg className="ntm-map-svg" viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${icao} ERA COVERAGE 지도`}>
       <rect className="nm-sea" width={W} height={H} />
       {el}
     </svg>

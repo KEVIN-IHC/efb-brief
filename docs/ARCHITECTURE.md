@@ -320,3 +320,5 @@ EntrySheet 저장 → saveLog({kind:'wpt', seq, ata, fuel, unit} | {kind:'memo'}
 - 실제 샘플 텍스트 재생성: `npx vite-node tools/extract-ofp.ts private/samples/*.pdf`
 - 화면 확인: 개발 브라우저에서 360/375·768·1180·1440px, 주간/야간, `document.documentElement.scrollWidth - innerWidth === 0`
 - 오프라인 흉내(개발 중): `Navigator.prototype.onLine` 재정의 + `offline`/`online` 이벤트 발생. 실제 오프라인 앱 셸은 미리보기 서버를 끄고 새로고침으로 확인
+
+- (D-115) `fir/FirCommView.tsx` 통신표 보기 · `inflight/AtcLog.tsx` ATC 기록(settings 키 `atcLog:<flightId>`) · `ofp/OfpPick.tsx` 저장된 OFP 고르기 · Dashboard 탭 숨김(`features/dashboard`는 안 씀)
