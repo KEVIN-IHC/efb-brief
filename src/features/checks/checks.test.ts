@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { altChecks, minOil, DEFAULT_CHECKLIST, diff, fmtCoord, ofpRefs, parseFl, parseHm, parseKilo, parseNum, parseOil, parseQnh, progress } from './checks';
+import { altChecks, minOil, DEFAULT_CHECKLIST, diff, fmtCoord, ofpRefs, parseFl, parseHm, parseKilo, parseNum, parseOil, parseQnh, progress, isOldChecklist, nextCheck } from './checks';
 import type { OfpData } from '../ofp/types';
 
 describe('FMS 입력·RVSM (D-079)', () => {
@@ -73,8 +73,26 @@ describe('FMS 입력·RVSM (D-079)', () => {
     expect(minOil(undefined)).toBeUndefined();
   });
   it('체크 진행', () => {
-    const p = progress(DEFAULT_CHECKLIST, { fms0: 'x', balt1: 'y' });
+    const p = progress(DEFAULT_CHECKLIST, { secret0: 'x', clift1: 'y' });
     expect(p.done).toBe(2);
-    expect(p.total).toBe(19);
+    expect(p.total).toBe(25);
+  });
+});
+
+describe('정상 절차 목록 (D-117)', () => {
+  it('애크로님 = 항목 첫 글자', () => {
+    for (const g of DEFAULT_CHECKLIST) expect(g.items.map((i) => i.label[0]).join('')).toBe(g.title);
+    const ids = DEFAULT_CHECKLIST.flatMap((g) => g.items.map((i) => i.id));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+  it('예전 기본 목록이면 새 목록, 직접 더한 항목이 있으면 그대로', () => {
+    const old = [{ id: 'balt', title: 'BALT', items: [{ id: 'balt0', label: 'Briefing' }] }];
+    expect(isOldChecklist(old)).toBe(true);
+    expect(isOldChecklist([{ ...old[0], items: [...old[0].items, { id: 'x', label: '내 항목' }] }])).toBe(false);
+    expect(isOldChecklist(DEFAULT_CHECKLIST)).toBe(false);
+  });
+  it('다음 항목: 건너뛴 것이 있으면 앞 단계부터', () => {
+    expect(nextCheck(DEFAULT_CHECKLIST, { secret0: 'x', clift0: 'x' })).toEqual({ g: 0, id: 'secret1' });
+    expect(nextCheck(DEFAULT_CHECKLIST, Object.fromEntries(DEFAULT_CHECKLIST.flatMap((g) => g.items.map((i) => [i.id, 'x']))))).toBeNull();
   });
 });

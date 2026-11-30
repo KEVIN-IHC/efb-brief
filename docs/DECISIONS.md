@@ -920,3 +920,11 @@
   4. 제트 = 격자점 최대풍속면의 바람을 따라 이은 축(80 kt 이상). 난류 = 기존 임시 기준(VWS·Ri) 그대로, 400 hPa 위 층만, 옅음 중·진함 강. **앱 계산 참고값 — 공식 SIGWX 아님**을 카드에 표시
 - **보류** 공식 SIGWX 그림(15C), 19 정상절차(새 시안 `private/design/2026-11-30-mockup-19-v2.html`)
 - **영향** `vertical/{cursor,LinkedView}`(새), `vertical/{PlanView,VerticalView}`, `weather/{grid,WxChart}`(새), `weather/actions`, `map/MapPage`, `brief/BriefPage`
+
+### D-117 정상절차 = 비행 흐름선 + 글자판 (19 D+E)
+- **날짜** 2026-11-30 (사용자: "d, e 합쳐서 보기좋게")
+- **결정**
+  1. 위 = 비행 흐름선(단계마다 진행률 고리), 아래 = 모든 단계 글자. 고른 단계만 크게(체크 시각 표시). 다음 할 항목 강조, 단계를 다 하면 다음 단계가 저절로 펼쳐짐
+  2. 기본 목록 SECRET · CLIFT · PUSH · CRUISE · LAND(25개, 예전 19개 포함). 애크로님 = 항목 첫 글자. 새로 넣은 항목·순서는 사용자 검토 전
+  3. 기기에 저장된 목록이 예전 기본 항목뿐이면 새 목록을 씀(저장 값은 지우지 않음). 직접 더한 항목이 있으면 그대로 두고 [기본 목록으로] 단추
+- **영향** `checks/checks.ts`, `ops/Checklist.tsx`, `app/styles.css`

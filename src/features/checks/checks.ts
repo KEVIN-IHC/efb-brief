@@ -175,15 +175,29 @@ export function parseOil(s: string | undefined): number | undefined {
 export interface CheckGroup {
   id: string;
   title: string;
+  /** 단계 이름 (없으면 예전·직접 만든 묶음) */
+  phase?: string;
   items: { id: string; label: string }[];
 }
 /** 기본 목록 = 사용자 개인 항목 (회사 매뉴얼 내용 아님). 화면에서 고칠 수 있음 */
+/** 예전 기본 목록(D-078) 항목 글 — 저장된 목록이 이것뿐이면 새 기본 목록을 씀 */
+const OLD_LABELS = ['F-PLN', 'FIX INFO', 'TIME', 'EQUI-TIME POINT', 'CLST AP', 'SEC', 'RTE SAVE', 'Briefing', 'ATC clearance', 'Load sheet', 'TO perf calculation', 'Door', 'Ext pwr', 'Bridge', 'Towing car', 'N/W STRG', 'HF check', 'WPT check (random WPT)', 'PA'];
+const mk = (id: string, title: string, phase: string, labels: string[]): CheckGroup => ({ id, title, phase, items: labels.map((label, i) => ({ id: `${id}${i}`, label })) });
+/** 애크로님 = 항목 첫 글자 (D-117) */
 export const DEFAULT_CHECKLIST: CheckGroup[] = [
-  { id: 'fms', title: 'FMS CHK', items: ['F-PLN', 'FIX INFO', 'TIME', 'EQUI-TIME POINT', 'CLST AP', 'SEC', 'RTE SAVE'].map((l, i) => ({ id: `fms${i}`, label: l })) },
-  { id: 'balt', title: 'BALT', items: ['Briefing', 'ATC clearance', 'Load sheet', 'TO perf calculation'].map((l, i) => ({ id: `balt${i}`, label: l })) },
-  { id: 'debtn', title: 'DEBTN', items: ['Door', 'Ext pwr', 'Bridge', 'Towing car', 'N/W STRG'].map((l, i) => ({ id: `debtn${i}`, label: l })) },
-  { id: 'hwp', title: 'HWP', items: ['HF check', 'WPT check (random WPT)', 'PA'].map((l, i) => ({ id: `hwp${i}`, label: l })) },
+  mk('secret', 'SECRET', 'FMS', ['SEC F-PLN', 'Equi-time point', 'CLST AP', 'RTE SAVE', 'Enroute F-PLN · FIX INFO', 'TIME']),
+  mk('clift', 'CLIFT', '출발 전', ['Clearance (ATC)', 'Load sheet', 'Insert FMS · FOB', 'Final T/O perf', 'Takeoff briefing']),
+  mk('push', 'PUSH', 'Pushback 전', ['Power (EXT PWR)', 'Unhook bridge', 'Shut doors · slides', 'Hook-up 토잉카 · N/W STRG']),
+  mk('cruise', 'CRUISE', '순항', ['Comm · HF check', 'Route · WPT check', 'Used fuel FU+FOB', 'Instruments · SD · RVSM', 'Speak · PA', 'ERA · 기상']),
+  mk('land', 'LAND', '강하 준비', ['Landing perf', 'Approach F-PLN', 'Notes · STATUS · LDG ELEV', 'Descent briefing']),
 ];
+/** 예전 기본 목록 그대로(뺀 것만 있어도)면 true — 직접 더한 항목이 있으면 false */
+export const isOldChecklist = (g: CheckGroup[]) => g.every((x) => !x.phase && x.items.every((i) => OLD_LABELS.includes(i.label)));
+/** 처음부터 순서대로 아직 안 한 첫 항목 */
+export function nextCheck(groups: CheckGroup[], st: CheckState): { g: number; id: string } | null {
+  for (let g = 0; g < groups.length; g++) for (const it of groups[g].items) if (!st[it.id]) return { g, id: it.id };
+  return null;
+}
 export const CHECKLIST_KEY = 'opsChecklist';
 /** 이 비행에서 체크한 항목: 항목 id → 체크 시각 */
 export const checksKey = (flightId: string) => `opsChecks:${flightId}`;

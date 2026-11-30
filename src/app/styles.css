@@ -1872,3 +1872,55 @@ input[readonly].kb-in, input[readonly].fms-in { cursor: pointer; -webkit-user-se
 .wc-time .btn { min-height: var(--touch); min-width: var(--touch); }
 .wc-note { margin: 0; padding: 0 12px 10px; font-size: var(--fs-xs); color: var(--text-dim); }
 @media (max-width: 479px) { .wc-time { grid-template-columns: auto minmax(0, 1fr); } .wc-time .mono { grid-column: 1 / -1; } .wc-layers small { white-space: normal; } }
+
+/* 정상 절차 글자판 + 비행 흐름선 (D-117) */
+.np .doc-b { padding: 0; }
+.np-line { position: relative; height: 148px; margin: 0 var(--sp-4); }
+.np-line > svg { position: absolute; inset: 4px 0; width: 100%; height: 140px; }
+.np-line > svg path { fill: none; stroke: var(--line-strong); stroke-width: 3; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.np-node { position: absolute; display: grid; place-items: center; width: 60px; height: 60px; margin: -30px 0 0 -30px; padding: 0; border: 0; border-radius: 50%; background: var(--panel); color: var(--text); cursor: pointer; }
+.np-node > * { grid-area: 1 / 1; }
+.np-node b { font-size: var(--fs-sm); }
+.np-node circle { fill: none; stroke-width: 6; }
+.np-node .bg { stroke: var(--line); }
+.np-node .fg { stroke: var(--accent); }
+.np-node.full .fg { stroke: var(--ok); }
+.np-node.full b { color: var(--ok); font-size: var(--fs-lg); }
+.np-node.on { box-shadow: 0 0 0 3px var(--accent); }
+.np-list { border-top: 1px solid var(--line); }
+.np-g { display: grid; grid-template-columns: 132px minmax(0, 1fr); border-bottom: 1px solid var(--line); }
+.np-h { display: grid; align-content: center; justify-items: start; padding: 4px var(--sp-4); border: 0; background: var(--raised); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.np-h small { font-size: var(--fs-xs); color: var(--text-dim); }
+.np-h b { font-size: var(--fs-lg); letter-spacing: 0.06em; }
+.np-g.full .np-h b { color: var(--ok); }
+.np-g.big .np-h { box-shadow: inset 4px 0 0 var(--accent); }
+.np-g.big .np-h b { font-size: var(--fs-xl); color: var(--accent); }
+.np-g.big.full .np-h b { color: var(--ok); }
+.np-ts { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 1px; background: var(--line); }
+.np-t { display: grid; grid-template-rows: auto 1fr; justify-items: center; align-content: center; gap: 2px; min-height: 66px; padding: 6px 4px; border: 0; background: var(--panel); color: var(--text-dim); font: inherit; text-align: center; cursor: pointer; min-width: 0; }
+.np-t strong { font-size: var(--fs-xl); line-height: 1.1; font-weight: 800; color: var(--text-faint); }
+.np-t span { max-width: 100%; font-size: 0.7rem; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
+.np-g.big .np-t { grid-template-rows: auto 1fr 20px; min-height: 148px; padding: 14px 8px 8px; color: var(--text); }
+.np-g.big .np-t strong { font-size: 3rem; }
+.np-g.big .np-t span { font-size: var(--fs-sm); }
+.np-t i { font-style: normal; font-size: var(--fs-xs); }
+.np-t.next { background: color-mix(in srgb, var(--accent) 10%, var(--panel)); box-shadow: inset 0 -4px 0 var(--accent); }
+.np-t.next strong { color: var(--accent); }
+.np-t.on, .np-g.big .np-t.on { background: color-mix(in srgb, var(--ok) 20%, var(--panel)); color: var(--text); }
+.np-t.on strong { color: var(--ok); }
+.np-edit { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px var(--sp-4); border-top: 1px solid var(--line); }
+.np-edit .btn { min-height: var(--touch); }
+.np-bar { margin: 0; padding: var(--sp-3) var(--sp-4) 0; }
+.np-bar .btn { min-height: var(--touch); }
+.np-note { margin: 0; padding: 6px var(--sp-4) var(--sp-3); font-size: var(--fs-xs); color: var(--text-dim); }
+@media (max-width: 767px) {
+  .np-line { margin: 0; }
+  .np-g { grid-template-columns: minmax(0, 1fr); }
+  .np-h { display: flex; align-items: baseline; gap: 8px; min-height: var(--touch); align-items: center; }
+  .np-t:not(.x) { min-height: 48px; }
+  .np-g:not(.big) .np-t span { display: none; }
+  .np-g.big .np-ts { grid-template-columns: minmax(0, 1fr); }
+  .np-g.big .np-t { grid-template: none / 48px minmax(0, 1fr) auto; align-items: center; justify-items: start; min-height: 60px; padding: 4px var(--sp-4); text-align: left; }
+  .np-g.big .np-t strong { font-size: 2rem; }
+  .np-g.big .np-t.next { box-shadow: inset 4px 0 0 var(--accent); }
+}
