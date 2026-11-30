@@ -1820,7 +1820,7 @@ input[readonly].kb-in, input[readonly].fms-in { cursor: pointer; -webkit-user-se
 .lv-cur line { stroke: var(--cursor); stroke-width: 2; }
 .lv-cur circle { fill: var(--cursor); stroke: var(--panel); stroke-width: 2; }
 .lv-drag { cursor: ew-resize; -webkit-user-select: none; user-select: none; }
-@media (min-width: 768px) { .lv-drag { touch-action: pan-y; } .lv .pv-svg { max-height: 38vh; } }
+@media (min-width: 768px) { .lv-drag { touch-action: pan-y; } }
 .lv-ro { display: grid; grid-template-columns: repeat(8, minmax(0, auto)); gap: 1px; background: var(--line); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .lv-ro > div { padding: 8px 10px; background: var(--raised); min-width: 0; }
 .lv-ro b { font-size: var(--fs-sm); white-space: nowrap; }
@@ -1924,3 +1924,26 @@ input[readonly].kb-in, input[readonly].fms-in { cursor: pointer; -webkit-user-se
   .np-g.big .np-t strong { font-size: 2rem; }
   .np-g.big .np-t.next { box-shadow: inset 4px 0 0 var(--accent); }
 }
+
+/* 기상차트 + 버티컬 합침 (D-118) */
+.fw { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; min-width: 0; }
+.fw-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 12px; }
+.fw > .card { border: 0; border-radius: 0; margin: 0; }
+.fw .segmented { margin: 0 12px 8px; }
+.fw .segmented button { min-height: var(--touch); padding: 0 8px; }
+.fw .wc-layers { padding: 0 12px 8px; }
+.fw-map { position: relative; height: calc(100dvh - 330px); min-height: 360px; overflow: hidden; background: var(--map-sea); border-top: 1px solid var(--line); touch-action: none; -webkit-user-select: none; user-select: none; }
+.fw-map.tall { height: calc(100dvh - 120px); }
+.fw-map > svg { display: block; width: 100%; height: 100%; }
+.fw-map .ns * { vector-effect: non-scaling-stroke; }
+.fw-zoom { position: absolute; left: 10px; top: 10px; display: grid; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: hidden; background: var(--panel); }
+.fw-zoom button { width: var(--touch); height: var(--touch); padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); font: 800 1.2rem var(--font); cursor: pointer; }
+.fw-zoom button:last-child { border-bottom: 0; font-size: var(--fs-xs); }
+.fw-seg { fill: none; stroke-width: 6; stroke-linecap: round; }
+.fw .lv-ro { border-bottom: 0; }
+.fw .vv-svg { min-width: 0; }
+.lv-halo { paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; }
+.fw-hit { fill: transparent; cursor: grab; }
+@media (max-width: 767px) { .fw-map { height: 56dvh; } }
+.fw-sigt { fill: var(--bad); font-weight: 800; font-family: var(--mono); paint-order: stroke; stroke: var(--map-sea); stroke-width: 4px; stroke-linejoin: round; }
+@media (min-width: 768px) and (orientation: portrait) { .fw-map:not(.tall) { height: 54dvh; } }

@@ -1,7 +1,7 @@
 // 플랜 뷰 (D-063 → D-107): 위에서 본 항로를 값마다 작은 지도 한 장(앞/뒷바람·난류·ISA·기온 2×2), 누르면 크게.
 // 항로 = 한 줄(고른 값 색) · SIGMET·SR(OFP)·PIREP 겹침 · 웨이포인트 이름+ETO는 겹치지 않게 우선순위로 배치.
 // 육지 윤곽 = 앱에 들어 있는 Natural Earth(오프라인). 버티컬 뷰와 같은 시각 선택을 쓴다
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { bearingDeg } from '../../lib/geo';
 import { loadLand, type LandGeo } from '../../lib/land';
 import { formatAgo, formatZ } from '../../lib/time';
@@ -13,26 +13,25 @@ import { useWx } from '../weather/store';
 import type { WindPoint } from '../weather/types';
 import { flOfHpa, tropopauseFl } from './profile';
 import { turbulenceZones } from '../ofp/turbulence';
-import { cursorAt, dragProps, useCursor } from './cursor';
 import { useWxPick } from './useWxPick';
 import { edrFromRaw, relLabel, shearLayers, type PointAt } from './wxTime';
 
-type Param = 'wind' | 'isa' | 'turb' | 'temp';
-const PARAMS: { id: Param; label: string }[] = [
+export type Param = 'wind' | 'isa' | 'turb' | 'temp';
+export const PARAMS: { id: Param; label: string }[] = [
   { id: 'wind', label: '앞/뒷바람' },
   { id: 'turb', label: '난류 지수' },
   { id: 'isa', label: 'ISA 편차' },
   { id: 'temp', label: '기온' },
 ];
-const FLS = ['plan', 290, 330, 370, 410] as const;
-type FlSel = (typeof FLS)[number];
+export const FLS = ['plan', 290, 330, 370, 410] as const;
+export type FlSel = (typeof FLS)[number];
 
 type Geo = LandGeo;
 
 const W = 1000;
 const isaTemp = (fl: number) => Math.max(-56.5, 15 - 1.98 * (fl / 10));
 
-interface Sample {
+export interface Sample {
   seq: number;
   name: string;
   lat: number;
@@ -48,7 +47,7 @@ interface Sample {
   tropo: number | null;
 }
 
-function sampleAt(o: OfpData, p: WindPoint, at: PointAt | null, flSel: FlSel): Sample | null {
+export function sampleAt(o: OfpData, p: WindPoint, at: PointAt | null, flSel: FlSel): Sample | null {
   const i = o.route.findIndex((w) => w.seq === p.seq);
   if (i < 0 || !at) return null;
   const w = o.route[i];
@@ -60,14 +59,14 @@ function sampleAt(o: OfpData, p: WindPoint, at: PointAt | null, flSel: FlSel): S
   return { seq: p.seq, name: p.name, lat: w.lat, lon: w.lon, fl, track, ...v, turb: layer?.level ?? null, vws: layer?.vws ?? null, tropo: tropopauseFl(at.levels) };
 }
 
-function valueOf(s: Sample, param: Param): number | null {
+export function valueOf(s: Sample, param: Param): number | null {
   if (param === 'wind') return s.spd != null && s.dir != null ? -Math.round(s.spd * Math.cos(((s.dir - s.track) * Math.PI) / 180)) : null;
   if (param === 'isa') return s.temp != null ? Math.round(s.temp - isaTemp(s.fl)) : null;
   if (param === 'temp') return s.temp != null ? Math.round(s.temp) : null;
   return s.turb;
 }
 
-function colorClass(v: number | null, param: Param): string {
+export function colorClass(v: number | null, param: Param): string {
   if (v == null) return 'pv-none';
   if (param === 'turb') return `pv-turb-${v}`;
   if (param === 'wind') return v >= 40 ? 'pv-good-2' : v >= 0 ? 'pv-good-1' : v > -40 ? 'pv-bad-1' : 'pv-bad-2';
@@ -76,13 +75,12 @@ function colorClass(v: number | null, param: Param): string {
 }
 
 /** focus = 이 구간(지점 seq)만 확대하고 강조 (난류 SR 창, D-073). title = 머리 글 바꾸기 */
-export function PlanView({ focus, title = '플랜 뷰 (위에서 본 항로)', linked }: { focus?: { from: number; to: number; level?: 'caution' | 'warning' }; title?: string; /** 버티컬과 커서를 같이 씀 (D-116) */ linked?: boolean } = {}) {
-  const curD = useCursor((s) => s.d);
-  const { o, winds, now, pick, mode, t, dev } = useWxPick();
+export function PlanView({ focus, title = '플랜 뷰 (위에서 본 항로)' }: { focus?: { from: number; to: number; level?: 'caution' | 'warning' }; title?: string } = {}) {
+  const { o, winds, now, pick, mode, t } = useWxPick();
   const sigmets = useWx((s) => s.sigmets);
   const pireps = useWxExtra((s) => s.pirep);
   /** 작은 지도 4장 중 크게 볼 하나 (D-107). 난류 창(focus)은 난류부터 크게 */
-  const [big, setBig] = useState<Param | null>(focus ? 'turb' : linked ? 'wind' : null);
+  const [big, setBig] = useState<Param | null>(focus ? 'turb' : null);
   const [flSel, setFlSel] = useState<FlSel>('plan');
   /** 겹쳐 보기 (D-099): 항로 색은 하나, 그 위에 여러 층 */
   const [ov, setOv] = useState({ arrows: true, sigmet: true, pirep: true, sr: true, tropo: false });
@@ -186,23 +184,6 @@ export function PlanView({ focus, title = '플랜 뷰 (위에서 본 항로)', l
   const prio = (w: (typeof pts)[number], i: number) =>
     i === 0 || i === pts.length - 1 ? 0 : /^(TOC|TOD|ETP\d?)$/.test(w.name) || isFir(w) ? 1 : srEnds.has(w.seq) ? 2 : /^\d/.test(w.name) ? 4 : 3;
 
-  const cur = linked && curD != null ? cursorAt(o, curD, dev) : null;
-  const curXY = cur ? (() => {
-    const [a, b] = [P(pts[cur.i].lat, pts[cur.i].lon), P(pts[cur.i + 1].lat, pts[cur.i + 1].lon)];
-    return [a[0] + (b[0] - a[0]) * cur.f, a[1] + (b[1] - a[1]) * cur.f];
-  })() : null;
-  /** 누른 곳에서 가장 가까운 항로 위 거리 */
-  const nearestD = (x: number, y: number) => {
-    let best = { q: Infinity, d: 0 };
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [a, b] = [P(pts[i].lat, pts[i].lon), P(pts[i + 1].lat, pts[i + 1].lon)];
-      const l2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1;
-      const f = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / l2));
-      const q = (a[0] + (b[0] - a[0]) * f - x) ** 2 + (a[1] + (b[1] - a[1]) * f - y) ** 2;
-      if (q < best.q) best = { q, d: pts[i].cumDist + (pts[i + 1].cumDist - pts[i].cumDist) * f };
-    }
-    return best.d;
-  };
   /** 한 장 그리기. big = 크게(이름 + ETO·FL 모두), 작으면 중요한 이름만 크게 */
   const drawMap = (param: Param, big: boolean) => {
     const sc = big ? 1 : 1.9; // 작은 지도는 화면에 반쯤 줄어 보이므로 글자·선을 키워 그림
@@ -252,7 +233,7 @@ export function PlanView({ focus, title = '플랜 뷰 (위에서 본 항로)', l
       );
     }
     return (
-      <svg viewBox={`0 0 ${W} ${H}`} className={`pv-svg ${linked && big ? 'lv-drag' : ''}`} {...(linked && big ? dragProps((x, y) => useCursor.setState({ d: nearestD(x, y) })) : {})} role="img" aria-label={`항로 평면도: ${PARAMS.find((x) => x.id === param)?.label}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="pv-svg" role="img" aria-label={`항로 평면도: ${PARAMS.find((x) => x.id === param)?.label}`}>
         <rect x={0} y={0} width={W} height={H} className="pv-sea" />
         {landPaths.map((d, i) => (
           <path key={i} d={d} className="pv-land" />
@@ -361,11 +342,6 @@ export function PlanView({ focus, title = '플랜 뷰 (위에서 본 항로)', l
           inView(w) ? <circle key={`d${w.seq}`} cx={P(w.lat, w.lon)[0]} cy={P(w.lat, w.lon)[1]} r={(prio(w, i) <= 1 ? 4.5 : 3) * sc} className={`pv-dot ${prio(w, i) <= 1 ? 'key' : ''}`} style={{ strokeWidth: 1.6 * sc }} /> : null,
         )}
         {labels}
-        {curXY && (
-          <g className="lv-cur">
-            <circle cx={curXY[0]} cy={curXY[1]} r={10 * (big ? 1 : 1.6)} />
-          </g>
-        )}
       </svg>
     );
   };
@@ -413,7 +389,6 @@ export function PlanView({ focus, title = '플랜 뷰 (위에서 본 항로)', l
         <h3>{title}</h3>
         <span className="small muted mono">{mode === 'fixed' && t != null ? `${formatZ(new Date(t).toISOString())} · ${relLabel(t, now)}` : '지점 통과 시각'}</span>
       </div>
-      <Fold on={!!linked} label="지도 표시">
       <div className="pad vv-ctl">
         <div className="vv-toggles" role="group" aria-label="겹쳐 보기">
           {(
@@ -438,16 +413,6 @@ export function PlanView({ focus, title = '플랜 뷰 (위에서 본 항로)', l
           ))}
         </div>
       </div>
-      </Fold>
-      {linked && big && (
-        <div className="segmented lv-param" role="radiogroup" aria-label="지도 값">
-          {PARAMS.map((p) => (
-            <button key={p.id} role="radio" aria-checked={big === p.id} className={big === p.id ? 'on' : ''} onClick={() => setBig(p.id)}>
-              {p.label}
-            </button>
-          ))}
-        </div>
-      )}
       {/* 동서로 긴 항로는 지도가 납작해서 2×2면 작음 → 4장을 위아래로 (D-107) */}
       <div className={`pv-grid ${big ? 'one' : H < 420 ? 'stack' : ''}`}>
         {shown.map((param) => (
@@ -466,12 +431,11 @@ export function PlanView({ focus, title = '플랜 뷰 (위에서 본 항로)', l
               <span className="pv-more">{big ? '← 4장 보기' : '크게 ⤢'}</span>
             </button>
             <div className="pv-map" onClick={() => setBig(big ? null : param)}>
-              {drawMap(param, linked ? !!big : !!big || H < 420)}
+              {drawMap(param, !!big || H < 420)}
             </div>
           </div>
         ))}
       </div>
-      <Fold on={!!linked} label="출처">
       <div className="pad small pv-src">
         <span className="muted">출처</span>
         <span className="pv-s">
@@ -498,13 +462,12 @@ export function PlanView({ focus, title = '플랜 뷰 (위에서 본 항로)', l
           </ul>
         </details>
       </div>
-      </Fold>
     </section>
   );
 }
 
-const UNIT: Record<Param, string> = { wind: 'kt', isa: '°C', turb: '', temp: '°C' };
-const LEGEND: Record<Param, [string, string][]> = {
+export const UNIT: Record<Param, string> = { wind: 'kt', isa: '°C', turb: '', temp: '°C' };
+export const LEGEND: Record<Param, [string, string][]> = {
   wind: [
     ['pv-good-2', '뒷 40+'],
     ['pv-good-1', '뒷'],
@@ -528,15 +491,3 @@ const LEGEND: Record<Param, [string, string][]> = {
     ['pv-warm-1', '−40↑'],
   ],
 };
-
-/** 연동 화면에서는 조작·출처를 접음 */
-function Fold({ on, label, children }: { on: boolean; label: string; children: ReactNode }) {
-  return on ? (
-    <details className="lv-more">
-      <summary>{label}</summary>
-      {children}
-    </details>
-  ) : (
-    <>{children}</>
-  );
-}

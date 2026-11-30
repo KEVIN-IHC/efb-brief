@@ -50,7 +50,7 @@ function pirepMarks(o: OfpData, list: Pirep[]) {
 const turbSev = (t?: string, edr?: number | null) => (edr != null ? (edr >= 0.4 ? 3 : edr >= 0.2 ? 2 : 1) : /SEV|EXTRM/i.test(t ?? '') ? 3 : /MOD/i.test(t ?? '') ? 2 : 1);
 
 /** focus = 이 구간(지점 seq)만 확대 (난류 SR 창, D-095). title = 머리 글 바꾸기 */
-export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)', linked }: { focus?: { from: number; to: number }; title?: string; /** 플랜과 커서를 같이 씀 (D-116) */ linked?: boolean } = {}) {
+export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)', link }: { focus?: { from: number; to: number }; title?: string; /** 지도와 가로 위치·커서를 같이 씀 (D-118) */ link?: { X: (nm: number) => number; nm: (x: number) => number } } = {}) {
   const curD = useCursor((s) => s.d);
   const clipId = useId().replace(/:/g, '');
   const { o, winds, now, proj, dev, pick, etoRange, mode, t: selT } = useWxPick();
@@ -97,7 +97,10 @@ export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)', l
   const r0 = f0 && f1 ? Math.max(0, f0.cumDist - pad) : 0;
   const r1 = f0 && f1 ? Math.min(total, f1.cumDist + pad) : total;
   const inRange = (nm: number) => nm >= r0 - 1 && nm <= r1 + 1;
-  const X = (nm: number) => PAD.l + ((nm - r0) / (r1 - r0 || 1)) * (W - PAD.l - PAD.r);
+  const X = (nm: number) => link ? link.X(nm) : PAD.l + ((nm - r0) / (r1 - r0 || 1)) * (W - PAD.l - PAD.r);
+  // 동→서면 X가 거꾸로 가므로 네모의 왼쪽·폭은 이걸로
+  const XL = (a: number, b: number) => Math.min(X(a), X(b));
+  const XW = (a: number, b: number) => Math.abs(X(b) - X(a));
   const Y = (fl: number) => H - PAD.b - (Math.min(fl, FL_MAX) / FL_MAX) * (H - PAD.t - PAD.b);
   const hasLevels = wc.cells.length > 0;
   const oldCache = !!winds && !hasLevels;
@@ -114,16 +117,29 @@ export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)', l
   const msaPts = o.route.filter((w) => w.msa != null && w.msa > 0);
   const flTicks = [0, 100, 200, 300, 400, 500];
   const visible = o.route.filter((w) => inRange(w.cumDist));
-  const cur = linked && curD != null ? cursorAt(o, curD, dev) : null;
-  const labelEvery = Math.max(1, Math.ceil(visible.length / 14));
+  const cur = link && curD != null ? cursorAt(o, curD, dev) : null;
+// 지점 이름: 출발·도착 → FIR·ETP → 나머지 순서로, 겹치면 뺌
+  const labels: { seq: number; cumDist: number; label: string }[] = [];
+  {
+    const taken: [number, number][] = [];
+    const rank = (w: (typeof visible)[number]) => (w === o.route[0] || w === o.route[o.route.length - 1] ? 0 : /^ETP/.test(w.name) ? 1 : w.fir && !/^ADIZ/.test(w.fir) ? 2 : /^\d/.test(w.name) ? 4 : 3);
+    for (const w of [...visible].sort((a, b) => rank(a) - rank(b) || a.cumDist - b.cumDist)) {
+      const label = w.fir && !/^ADIZ/.test(w.fir) ? w.fir.slice(0, 4) : w.name;
+      const half = label.length * 3.6 + 6;
+      const x = X(w.cumDist);
+      if (x < (link ? half : PAD.l - 20) || x > W - (link ? half : 0) || taken.some(([a, b]) => x - half < b && x + half > a)) continue;
+      taken.push([x - half, x + half]);
+      labels.push({ seq: w.seq, cumDist: w.cumDist, label });
+    }
+  }
 
   return (
     <section className="card flush vv">
-      {linked ? null : <div className="card-title pad">
+      {link ? null : <div className="card-title pad">
         <h3>{title}</h3>
         <span className="small muted mono">{mode === 'fixed' && selT != null ? `${formatZ(new Date(selT).toISOString())} · ${relLabel(selT, now)}` : etoRange ? '지점 통과 시각' : '지금'}</span>
       </div>}
-      <CtlWrap fold={!!linked}>
+      <CtlWrap fold={!!link}>
       <div className="pad vv-ctl">
         <div className="vv-toggles" role="group" aria-label="바탕 (여러 개 겹치기)">
           <span className="small muted">바탕</span>
@@ -150,7 +166,7 @@ export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)', l
       </div>
       </CtlWrap>
       <div className="vv-scroll">
-        <svg viewBox={`0 0 ${W} ${H}`} className={`vv-svg ${linked ? 'lv-drag' : ''}`} {...(linked ? dragProps((x) => useCursor.setState({ d: Math.max(0, Math.min(total, ((x - PAD.l) / (W - PAD.l - PAD.r)) * total)) })) : {})} role="img" aria-label="항로 단면: 계획 고도와 고도별 바람·기상">
+        <svg viewBox={`0 0 ${W} ${H}`} className={`vv-svg ${link ? 'lv-drag' : ''}`} {...(link ? dragProps((x) => useCursor.setState({ d: Math.max(0, Math.min(total, link.nm(x))) })) : {})} role="img" aria-label="항로 단면: 계획 고도와 고도별 바람·기상">
           <defs>
             {[1, 2, 3].map((lv) => (
               <pattern key={lv} id={`${clipId}-h${lv}`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -158,7 +174,7 @@ export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)', l
               </pattern>
             ))}
             <clipPath id={clipId}>
-              <rect x={PAD.l} y={0} width={W - PAD.l - PAD.r} height={H - PAD.b + 2} />
+              <rect x={link ? 0 : PAD.l} y={0} width={link ? W : W - PAD.l - PAD.r} height={H - PAD.b + 2} />
             </clipPath>
           </defs>
           <g clipPath={`url(#${clipId})`}>
@@ -172,7 +188,7 @@ export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)', l
               const cls = fb === 'wind' ? (v >= 0 ? 'vv-tail' : 'vv-head') : v >= 0 ? 'vv-warm' : 'vv-cold';
               const unit = fb === 'wind' ? 'kt' : fb === 'grad' ? '°C/100NM' : '°C';
               return (
-                <rect key={`${fb}${i}`} x={X(c.x0)} y={Y(c.fl1)} width={Math.max(0.5, X(c.x1) - X(c.x0))} height={Math.max(0.5, Y(c.fl0) - Y(c.fl1))} className={cls} opacity={a}>
+                <rect key={`${fb}${i}`} x={XL(c.x0, c.x1)} y={Y(c.fl1)} width={Math.max(0.5, XW(c.x0, c.x1))} height={Math.max(0.5, Y(c.fl0) - Y(c.fl1))} className={cls} opacity={a}>
                   <title>{`${c.hpa}hPa · ${BG.find((x) => x.id === fb)?.label} ${v > 0 ? '+' : ''}${v}${unit}${c.temp != null ? ` · ${Math.round(c.temp)}°C` : ''}`}</title>
                 </rect>
               );
@@ -182,14 +198,14 @@ export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)', l
           {bgs.includes('turb') &&
             wc.turb.map((c, i) =>
               c.level === 0 ? null : (
-                <rect key={i} x={X(c.x0)} y={Y(c.fl1)} width={Math.max(0.5, X(c.x1) - X(c.x0))} height={Math.max(0.5, Y(c.fl0) - Y(c.fl1))} className={`vv-turb vv-turb-${c.level} ${fills.length ? 'vv-hatch' : ''}`} style={fills.length ? { fill: `url(#${clipId}-h${c.level})`, opacity: 1 } : undefined}>
+                <rect key={i} x={XL(c.x0, c.x1)} y={Y(c.fl1)} width={Math.max(0.5, XW(c.x0, c.x1))} height={Math.max(0.5, Y(c.fl0) - Y(c.fl1))} className={`vv-turb vv-turb-${c.level} ${fills.length ? 'vv-hatch' : ''}`} style={fills.length ? { fill: `url(#${clipId}-h${c.level})`, opacity: 1 } : undefined}>
                   <title>{`FL${c.fl0}–${c.fl1} · VWS ${c.vws} kt/1000ft · Ri ${c.ri ?? '—'}`}</title>
                 </rect>
               ),
             )}
           {/* 눈금 */}
           {flTicks.map((f) => (
-            <line key={f} x1={PAD.l} x2={W - PAD.r} y1={Y(f)} y2={Y(f)} className="vv-grid" />
+            <line key={f} x1={link ? 0 : PAD.l} x2={link ? W : W - PAD.r} y1={Y(f)} y2={Y(f)} className="vv-grid" />
           ))}
           {/* FIR 경계 */}
           {firs.map((f) => (
@@ -214,10 +230,10 @@ export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)', l
           {show.sigmet &&
             sg.map((s) => (
               <g key={s.id}>
-                <rect x={X(s.x0) - 4} width={Math.max(8, X(s.x1) - X(s.x0) + 8)} y={Y(s.top ?? FL_MAX)} height={Y(s.base ?? 0) - Y(s.top ?? FL_MAX)} className={`vv-sig ${s.top == null || s.base == null ? 'vv-sig-open' : ''}`}>
+                <rect x={XL(s.x0, s.x1) - 4} width={Math.max(8, XW(s.x0, s.x1) + 8)} y={Y(s.top ?? FL_MAX)} height={Y(s.base ?? 0) - Y(s.top ?? FL_MAX)} className={`vv-sig ${s.top == null || s.base == null ? 'vv-sig-open' : ''}`}>
                   <title>{s.raw}</title>
                 </rect>
-                <text x={X(s.x0)} y={Y(s.top ?? FL_MAX) + 12} className="vv-sigt">
+                <text x={XL(s.x0, s.x1)} y={Y(s.top ?? FL_MAX) + 12} className="vv-sigt">
                   {s.hazard}
                 </text>
               </g>
@@ -230,10 +246,10 @@ export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)', l
               const hi = (fls.length ? Math.max(...fls) : o.header.cruiseFl) + 10;
               return (
                 <g key={`z${i}`}>
-                  <rect x={X(z.from.cumDist)} width={Math.max(6, X(z.to.cumDist) - X(z.from.cumDist))} y={Y(hi)} height={Math.max(6, Y(lo) - Y(hi))} className={`vv-srz vv-srz-${z.level}`}>
+                  <rect x={XL(z.from.cumDist, z.to.cumDist)} width={Math.max(6, XW(z.from.cumDist, z.to.cumDist))} y={Y(hi)} height={Math.max(6, Y(lo) - Y(hi))} className={`vv-srz vv-srz-${z.level}`}>
                     <title>{`SR ${z.maxSr} · ${z.from.name}→${z.to.name} · ${z.fls} · T/O +${fmtHm(z.from.cumMin)}~+${fmtHm(z.to.cumMin)}`}</title>
                   </rect>
-                  <text x={X(z.from.cumDist) + 2} y={Y(hi) - 4} className={`vv-srzt vv-srzt-${z.level}`}>
+                  <text x={XL(z.from.cumDist, z.to.cumDist) + 2} y={Y(hi) - 4} className={`vv-srzt vv-srzt-${z.level}`}>
                     SR{z.maxSr} +{fmtHm(z.from.cumMin)}
                   </text>
                 </g>
@@ -290,7 +306,7 @@ export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)', l
           )}
           </g>
           {flTicks.map((f) => (
-            <text key={f} x={PAD.l - 6} y={Y(f) + 4} className="vv-ax" textAnchor="end">
+            <text key={f} x={PAD.l - 6} y={Y(f) + 4} className={`vv-ax ${link ? 'lv-halo' : ''}`} textAnchor="end">
               {f === 0 ? 'SFC' : `FL${f}`}
             </text>
           ))}
@@ -301,19 +317,17 @@ export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)', l
             </g>
           )}
           {/* 지점 이름 */}
-          {visible.map((w, i) =>
-            i % labelEvery === 0 || i === visible.length - 1 ? (
-              <text key={w.seq} x={X(w.cumDist)} y={H - PAD.b + 14} className="vv-ax" textAnchor="middle">
-                {w.name}
-              </text>
-            ) : null,
-          )}
+          {labels.map((w) => (
+            <text key={w.seq} x={X(w.cumDist)} y={H - PAD.b + 14} className="vv-ax" textAnchor="middle">
+              {w.label}
+            </text>
+          ))}
           <text x={W - PAD.r} y={H - 6} textAnchor="end" className="vv-ax">
             {focus ? `${Math.round(r0)}–${Math.round(r1)} / ${Math.round(total)} NM` : `${Math.round(total)} NM`}
           </text>
         </svg>
       </div>
-      <LegendWrap fold={!!linked}>
+      <LegendWrap fold={!!link}>
       <div className="pad small vv-legend">
         <span>
           <i className="vv-k vv-k-plan" /> 계획 고도 (OFP)
