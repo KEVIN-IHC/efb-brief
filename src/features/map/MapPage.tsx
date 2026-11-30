@@ -21,6 +21,7 @@ import { ExtraCard } from '../weather/ExtraCard';
 import { SigmetCard, WindsCard } from '../weather/WeatherPage';
 import { mergeTimes, TimeBar } from '../vertical/TimeBar';
 import { useWxPick } from '../vertical/useWxPick';
+import { SigwxCard } from '../weather/SigwxCard';
 import { FlightWx } from '../vertical/FlightWx';
 import { relLabel } from '../vertical/wxTime';
 import { focusTurbZone, turbulenceZones, useTurbFocus } from '../ofp/turbulence';
@@ -525,6 +526,7 @@ export function MapPage() {
       {/* 공항 METAR·TAF 외 기상은 여기 (D-065) */}
       <div className="map-wx">
         <FlightWx />
+        <SigwxCard />
         {parsed && <TurbulenceBlock o={parsed} onZone={(z) => (setLayers((s) => ({ ...s, srz: true })), focusTurbZone(z))} />}
         <SigmetCard now={now} />
         <WindsCard now={now} />

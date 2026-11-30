@@ -323,3 +323,4 @@ EntrySheet 저장 → saveLog({kind:'wpt', seq, ata, fuel, unit} | {kind:'memo'}
 
 - (D-115) `fir/FirCommView.tsx` 통신표 보기 · `inflight/AtcLog.tsx` ATC 기록(settings 키 `atcLog:<flightId>`) · `ofp/OfpPick.tsx` 저장된 OFP 고르기 · Dashboard 탭 숨김(`features/dashboard`는 안 씀)
 - (D-118) `vertical/FlightWx.tsx` 기상차트+단면 · `vertical/routeMap.ts` 지도↔단면 가로 위치 · `vertical/cursor.ts` 커서 · `weather/grid.ts` 격자(wxSnapshots type `grid`)
+- (D-119) `weather/sigwx.ts`·`SigwxCard.tsx` 공식 SIGWX 그림 — 서비스 워커 캐시 `sigwx` (`vite.config.ts` runtimeCaching)

@@ -132,6 +132,15 @@ export default defineConfig({
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/mock-gas/, /^\/wx\//],
         cleanupOutdatedCaches: true,
+        // 공식 SIGWX 차트 그림만 (D-119): 다른 사이트 그림이라 IndexedDB에 넣을 수 없음(CORS 없음) → 여기만 예외로 SW 캐시.
+        // 주소에 유효 시각이 붙어 있어 한 번 받은 것은 바뀌지 않음
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/aviationweather\.gov\/data\/products\/swh\/\d\d_sigwx_hi_[a-m]\.gif\?valid=[^&]+$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'sigwx', cacheableResponse: { statuses: [0, 200] }, expiration: { maxEntries: 24, maxAgeSeconds: 2 * 86400, purgeOnQuotaError: true } },
+          },
+        ],
       },
     }),
   ],

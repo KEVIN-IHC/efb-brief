@@ -7,6 +7,7 @@ import { useActiveFlight } from '../flight/activeFlight';
 import { prefetchSatCorridor } from '../map/satellite';
 import { refreshExtra, useWxExtra } from './extra';
 import { refreshGrid, useGrid } from './grid';
+import { prefetchSigwx } from './sigwx';
 import { refreshDue, useWx } from './store';
 
 export interface PrepMeta {
@@ -60,9 +61,10 @@ export async function prepareFlight(): Promise<PrepMeta | null> {
   try {
     await refreshAllWx();
     const r = await prefetchSatCorridor(route, (done, total, bytes) => useWxActions.setState({ prog: { done, total, bytes } }));
+    const swOk = await prefetchSigwx(route, `${flight.dep}-${flight.arr}`);
     const m: PrepMeta = { fetchedAt: new Date().toISOString(), ...r };
     await (await getDB()).put('wxSnapshots', { type: 'meta', station: flight.flightId, fetchedAt: m.fetchedAt, data: m } as never);
-    say(`오프라인 저장 완료 — 기상 + 위성 ${(r.bytes / 1048576).toFixed(1)} MB${r.failed ? ` (실패 ${r.failed})` : ''}`, r.failed ? 'bad' : 'ok');
+    say(`오프라인 저장 완료 — 기상 + 위성 ${(r.bytes / 1048576).toFixed(1)} MB${r.failed ? ` (실패 ${r.failed})` : ''}${swOk ? ' + SIGWX 차트' : ' · SIGWX 차트 일부 실패'}`, r.failed || !swOk ? 'bad' : 'ok');
     window.dispatchEvent(new Event('efb:prep-saved'));
     return m;
   } catch (e) {

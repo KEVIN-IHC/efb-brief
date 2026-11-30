@@ -937,3 +937,11 @@
   3. 플랜 뷰 4장 보기(D-107)는 Map·Briefing에서 빠짐 — 항로 색(바람·난류·ISA·기온) 고르기로 대신. 난류 창의 플랜 뷰는 그대로
   4. 레이어마다 "공식/계산/OFP" 표시. 공식 = SIGMET·METAR·PIREP, 계산(참고) = 제트·난류·등풍속. "비행이 예보 범위 밖" → "지난 비행 — 지금 예보로 표시"
 - **영향** `vertical/{FlightWx,routeMap}`(새), `vertical/{PlanView,VerticalView}`, `map/MapPage`, `brief/BriefPage`. `LinkedView`·`WxChart` 지움
+
+### D-119 공식 SIGWX 차트
+- **날짜** 2026-11-30 (사용자: "공식이 아니야?" → 공식 차트 "넣어줘")
+- **결정**
+  1. AWC가 공개하는 WAFC Washington SIGWX 그림(FL250–600, T+24, ICAO 구역 12개)을 기상차트+단면 아래에. 구역은 항로로 고르고(M 북태평양·F 태평양 …) 바꾸면 노선마다 기억
+  2. 파일 시 = 유효 시(2026-11-30 차트 글자로 확인). 같은 주소가 날마다 덮어써져 `?valid=` 를 붙여 구분, 발표 기준 + 7시간이 지난 것만 보임. 앱이 그림 내용을 읽을 수 없으므로 **차트 안 VALID가 기준**이라고 표시
+  3. CORS가 없어 IndexedDB에 못 넣음 → 이 그림만 서비스 워커 캐시(`sigwx`, 24장·2일)를 예외로 씀. Worker 재배포 불필요. 카드를 보거나 맨 위 [저장] 때 그 구역의 모든 시각을 받음. 다시 받기는 새것을 받은 뒤에만 저장본을 바꿈
+- **영향** `weather/{sigwx,SigwxCard}`(새), `weather/actions`, `map/MapPage`, `brief/BriefPage`, `vite.config.ts`

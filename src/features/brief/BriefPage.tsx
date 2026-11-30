@@ -23,6 +23,7 @@ import { TurbulenceBlock } from '../ofp/doc/Turbulence';
 import { focusTurbZone } from '../ofp/turbulence';
 import { SigmetCard, WindsCard, WxAirportCard } from '../weather/WeatherPage';
 import { flightStations } from '../weather/store';
+import { SigwxCard } from '../weather/SigwxCard';
 import { FlightWx } from '../vertical/FlightWx';
 import { build as buildNotamViews } from '../notam/NotamPage';
 import { groupLabel } from '../notam/classify';
@@ -424,6 +425,9 @@ export function BriefPage() {
         <TurbulenceBlock o={o} onZone={(z) => focusTurbZone(z, 'popup')} className="span-all" />
         <div className="span-all">
           <FlightWx />
+        </div>
+        <div className="span-all">
+          <SigwxCard />
         </div>
         <div className="span-all">
           <SigmetCard now={now} />
