@@ -322,3 +322,4 @@ EntrySheet 저장 → saveLog({kind:'wpt', seq, ata, fuel, unit} | {kind:'memo'}
 - 오프라인 흉내(개발 중): `Navigator.prototype.onLine` 재정의 + `offline`/`online` 이벤트 발생. 실제 오프라인 앱 셸은 미리보기 서버를 끄고 새로고침으로 확인
 
 - (D-115) `fir/FirCommView.tsx` 통신표 보기 · `inflight/AtcLog.tsx` ATC 기록(settings 키 `atcLog:<flightId>`) · `ofp/OfpPick.tsx` 저장된 OFP 고르기 · Dashboard 탭 숨김(`features/dashboard`는 안 씀)
+- (D-116) `vertical/{cursor.ts,LinkedView.tsx}` 플랜+버티컬 커서 · `weather/{grid.ts,WxChart.tsx}` 기상차트 격자·화면(wxSnapshots type `grid`)

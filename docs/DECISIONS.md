@@ -910,3 +910,13 @@
   10. 저장된 OFP 고르기 버튼(OFP 열기 옆)
 - **보류(시안)** 8 플랜+버티컬 · 15 기상차트 · 19 정상절차 — `private/design/2026-11-30-mockup-8-15-19.html`
 - **영향** `fir/FirCommView.tsx`(새), `inflight/AtcLog.tsx`(새), `ofp/OfpPick.tsx`(새), `app/*`, `ofp/doc/*`, `brief/*`, `notam/*`, `joint/*`, `ops/OpsPage.tsx`, `hourly/HourlyCheck.tsx`, `lib/{time,tz}.ts`
+
+### D-116 플랜+버티컬 연동(8C) · 기상차트(15 A+B)
+- **날짜** 2026-11-30 (사용자: "8c", "15 ab 합쳐서", "19는 보류 다른안 찾고 애크로님도 다시만들어")
+- **결정**
+  1. 북쪽 위 지도 + 단면이 커서 하나를 같이 씀(어느 쪽을 끌어도 같이). Map·Briefing 항로 기상에서 따로 있던 두 카드를 대신함. 4장 보기(D-107)는 남김, 표시·범례·출처는 접음. 난류 창(TurbPopup)은 예전 그대로
+  2. 기상차트: 레이어 목록(가로 화면 왼쪽, 좁으면 위) + [넓게] + 시간 막대·재생 + 1~3배. 레이어마다 출처·신선도
+  3. 자료 = 항로 둘레 최대 120점, Open-Meteo 6개 기압면, 3시간 간격. 카드를 볼 때 3시간 지났으면 자동, 맨 위 [기상]·[저장] 때도 받음. IndexedDB `wxSnapshots`(type grid) → 오프라인, 실패하면 이전 자료
+  4. 제트 = 격자점 최대풍속면의 바람을 따라 이은 축(80 kt 이상). 난류 = 기존 임시 기준(VWS·Ri) 그대로, 400 hPa 위 층만, 옅음 중·진함 강. **앱 계산 참고값 — 공식 SIGWX 아님**을 카드에 표시
+- **보류** 공식 SIGWX 그림(15C), 19 정상절차(새 시안 `private/design/2026-11-30-mockup-19-v2.html`)
+- **영향** `vertical/{cursor,LinkedView}`(새), `vertical/{PlanView,VerticalView}`, `weather/{grid,WxChart}`(새), `weather/actions`, `map/MapPage`, `brief/BriefPage`

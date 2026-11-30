@@ -1,5 +1,5 @@
 // 버티컬 뷰 (D-058): 항로 단면 SVG. 화면 폭이 좁으면 안에서만 가로 스크롤 (페이지 가로 스크롤 없음)
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { gcDistanceNm } from '../../lib/geo';
 import { formatAgo, formatZ } from '../../lib/time';
 import { firSequence } from '../fir/sequence';
@@ -10,6 +10,7 @@ import type { OfpData } from '../ofp/types';
 import { useWxExtra, type Pirep } from '../weather/extra';
 import { useWx } from '../weather/store';
 import { plannedProfile, sigmetSpans, windCells } from './profile';
+import { cursorAt, dragProps, useCursor } from './cursor';
 import { useWxPick } from './useWxPick';
 import { edrFromRaw, relLabel } from './wxTime';
 
@@ -49,7 +50,8 @@ function pirepMarks(o: OfpData, list: Pirep[]) {
 const turbSev = (t?: string, edr?: number | null) => (edr != null ? (edr >= 0.4 ? 3 : edr >= 0.2 ? 2 : 1) : /SEV|EXTRM/i.test(t ?? '') ? 3 : /MOD/i.test(t ?? '') ? 2 : 1);
 
 /** focus = 이 구간(지점 seq)만 확대 (난류 SR 창, D-095). title = 머리 글 바꾸기 */
-export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)' }: { focus?: { from: number; to: number }; title?: string } = {}) {
+export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)', linked }: { focus?: { from: number; to: number }; title?: string; /** 플랜과 커서를 같이 씀 (D-116) */ linked?: boolean } = {}) {
+  const curD = useCursor((s) => s.d);
   const clipId = useId().replace(/:/g, '');
   const { o, winds, now, proj, dev, pick, etoRange, mode, t: selT } = useWxPick();
   const sigmets = useWx((s) => s.sigmets);
@@ -112,14 +114,16 @@ export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)' }:
   const msaPts = o.route.filter((w) => w.msa != null && w.msa > 0);
   const flTicks = [0, 100, 200, 300, 400, 500];
   const visible = o.route.filter((w) => inRange(w.cumDist));
+  const cur = linked && curD != null ? cursorAt(o, curD, dev) : null;
   const labelEvery = Math.max(1, Math.ceil(visible.length / 14));
 
   return (
     <section className="card flush vv">
-      <div className="card-title pad">
+      {linked ? null : <div className="card-title pad">
         <h3>{title}</h3>
         <span className="small muted mono">{mode === 'fixed' && selT != null ? `${formatZ(new Date(selT).toISOString())} · ${relLabel(selT, now)}` : etoRange ? '지점 통과 시각' : '지금'}</span>
-      </div>
+      </div>}
+      <CtlWrap fold={!!linked}>
       <div className="pad vv-ctl">
         <div className="vv-toggles" role="group" aria-label="바탕 (여러 개 겹치기)">
           <span className="small muted">바탕</span>
@@ -144,8 +148,9 @@ export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)' }:
           ))}
         </div>
       </div>
+      </CtlWrap>
       <div className="vv-scroll">
-        <svg viewBox={`0 0 ${W} ${H}`} className="vv-svg" role="img" aria-label="항로 단면: 계획 고도와 고도별 바람·기상">
+        <svg viewBox={`0 0 ${W} ${H}`} className={`vv-svg ${linked ? 'lv-drag' : ''}`} {...(linked ? dragProps((x) => useCursor.setState({ d: Math.max(0, Math.min(total, ((x - PAD.l) / (W - PAD.l - PAD.r)) * total)) })) : {})} role="img" aria-label="항로 단면: 계획 고도와 고도별 바람·기상">
           <defs>
             {[1, 2, 3].map((lv) => (
               <pattern key={lv} id={`${clipId}-h${lv}`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -289,6 +294,12 @@ export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)' }:
               {f === 0 ? 'SFC' : `FL${f}`}
             </text>
           ))}
+          {cur && (
+            <g className="lv-cur">
+              <line x1={X(cur.d)} x2={X(cur.d)} y1={PAD.t} y2={H - PAD.b} />
+              <circle cx={X(cur.d)} cy={Y(cur.fl)} r={8} />
+            </g>
+          )}
           {/* 지점 이름 */}
           {visible.map((w, i) =>
             i % labelEvery === 0 || i === visible.length - 1 ? (
@@ -302,6 +313,7 @@ export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)' }:
           </text>
         </svg>
       </div>
+      <LegendWrap fold={!!linked}>
       <div className="pad small vv-legend">
         <span>
           <i className="vv-k vv-k-plan" /> 계획 고도 (OFP)
@@ -359,6 +371,30 @@ export function VerticalView({ focus, title = '버티컬 뷰 (항로 단면)' }:
         {oldCache && <span className="c-caution"> 예전 형식 바람 자료 — Weather에서 다시 받으면 고도별 칸이 나옵니다.</span>}
         {proj && nowX != null && ` 지금 위치 = 계획 + 기록 편차 (${formatZ(new Date(now).toISOString())}).`}
       </p>
+      </LegendWrap>
     </section>
+  );
+}
+
+/** 연동 화면에서는 범례·출처를 접음 */
+function LegendWrap({ fold, children }: { fold: boolean; children: ReactNode }) {
+  return fold ? (
+    <details className="lv-more">
+      <summary>범례 · 출처</summary>
+      {children}
+    </details>
+  ) : (
+    <>{children}</>
+  );
+}
+
+function CtlWrap({ fold, children }: { fold: boolean; children: ReactNode }) {
+  return fold ? (
+    <details className="lv-more">
+      <summary>단면 표시</summary>
+      {children}
+    </details>
+  ) : (
+    <>{children}</>
   );
 }

@@ -19,10 +19,10 @@ import { getSatTile, pruneSatFrames, satPastTimes, SAT_LAYERS, SAT_MAX_ZOOM, til
 import { interpolateAtFl } from '../weather/decode';
 import { ExtraCard } from '../weather/ExtraCard';
 import { SigmetCard, WindsCard } from '../weather/WeatherPage';
-import { PlanView } from '../vertical/PlanView';
+import { WxChart } from '../weather/WxChart';
 import { mergeTimes, TimeBar } from '../vertical/TimeBar';
 import { useWxPick } from '../vertical/useWxPick';
-import { VerticalView } from '../vertical/VerticalView';
+import { LinkedView } from '../vertical/LinkedView';
 import { relLabel } from '../vertical/wxTime';
 import { focusTurbZone, turbulenceZones, useTurbFocus } from '../ofp/turbulence';
 import { TurbulenceBlock } from '../ofp/doc/Turbulence';
@@ -525,9 +525,9 @@ export function MapPage() {
       </p>
       {/* 공항 METAR·TAF 외 기상은 여기 (D-065) */}
       <div className="map-wx">
-        <VerticalView />
+        <WxChart />
+        <LinkedView />
         {parsed && <TurbulenceBlock o={parsed} onZone={(z) => (setLayers((s) => ({ ...s, srz: true })), focusTurbZone(z))} />}
-        <PlanView />
         <SigmetCard now={now} />
         <WindsCard now={now} />
         <ExtraCard />
